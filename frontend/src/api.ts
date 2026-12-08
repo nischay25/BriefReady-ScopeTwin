@@ -8,6 +8,7 @@ const messages: Record<string, string> = {
   model_timeout: 'Gemini took too long to respond. Try again.',
   invalid_model_output: 'Gemini returned an invalid analysis. Try again.',
   model_request_rejected: 'Gemini rejected the analysis request. Check the server model configuration.',
+  model_region_unavailable: 'Gemini rejected requests from the backend hosting region.',
   model_unavailable: 'Gemini is temporarily unavailable. Try again.',
   model_connection_failed: 'The backend could not connect to Gemini. Check the server connection and retry.',
   request_too_large: 'This request exceeds the server size limit. Shorten the client request and retry.',

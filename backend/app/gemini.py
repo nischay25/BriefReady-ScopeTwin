@@ -92,8 +92,14 @@ class GeminiModel:
                 raise AnalysisError(504, "model_timeout", "Gemini did not respond in time.") from None
             if exc.code == 429:
                 raise AnalysisError(429, "model_quota", "Gemini rate limit or quota exceeded.") from None
-            if exc.code in (401, 403) or exc.status == "UNAUTHENTICATED":
+            message = (exc.message or "").lower()
+            if exc.code in (401, 403) or exc.status == "UNAUTHENTICATED" or "api key not valid" in message:
                 raise AnalysisError(503, "model_credentials", "Gemini credentials were rejected.") from None
+            if exc.status == "FAILED_PRECONDITION" and "location is not supported" in message:
+                raise AnalysisError(
+                    503, "model_region_unavailable",
+                    "Gemini is unavailable from the backend hosting region.",
+                ) from None
             if exc.code in (400, 404):
                 raise AnalysisError(
                     502, "model_request_rejected",
