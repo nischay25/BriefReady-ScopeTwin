@@ -14,7 +14,8 @@ The [Render Blueprint](render.yaml) defines a Free Python web service from
 so analysis handoffs remain valid across instance restarts.
 
 Use `frontend` as the Vercel project root, select Vite, and set Node.js to
-24.x. The production `/api/*` rewrite must target the deployed Render origin.
+24.x. The [production rewrite](frontend/vercel.json) forwards `/api/*` to the
+[Render backend](https://briefready-scopetwin-api.onrender.com/api/health).
 This keeps browser requests same-origin, so FastAPI does not require CORS
 headers for the hosted frontend. Gemini credentials belong only in Render.
 On the free tier, Render can take about a minute to wake after inactivity.
