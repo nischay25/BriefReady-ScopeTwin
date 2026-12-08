@@ -1,0 +1,332 @@
+import { useEffect, useRef, useState, type FormEvent } from 'react'
+import { requestAnalysis } from './api'
+import { Results } from './components/Results'
+import { ScopeTwin } from './components/ScopeTwin'
+import { Textarea } from './components/ui/textarea'
+import { workspaceLinks, type WorkspaceSection } from './workspace-navigation'
+import {
+  clarificationSnapshot, confirmedDeliverables, emptyWorkspace, exampleRequest, generateDraft, loadWorkspace,
+  REQUEST_LIMIT, storeWorkspace, synchronizeBrief,
+} from './workspace'
+
+const formatter = new Intl.NumberFormat('en-US')
+
+const intakePoints = [
+  { title: 'Evidence-locked requirements', detail: 'Every confirmed item quotes the request word for word.' },
+  { title: 'ScopeTwin simulations', detail: 'Two plausible readings of one ambiguity, compared side by side.' },
+  { title: 'Minimum question set', detail: 'The fewest questions that resolve the most open decisions.' },
+]
+
+function currentView(): WorkspaceSection | 'request' | null {
+  const hash = window.location.hash.slice(1)
+  if (hash === 'request') return hash
+  if (hash === 'deliverables-title') return 'overview'
+  return workspaceLinks.find(([id]) => id === hash)?.[0] ?? null
+}
+
+function ApiStatus() {
+  const [status, setStatus] = useState('Checking API')
+
+  useEffect(() => {
+    const controller = new AbortController()
+    const signal = AbortSignal.any([controller.signal, AbortSignal.timeout(5_000)])
+    fetch('/api/health', { signal })
+      .then(async (response) => response.ok && (await response.json())?.status === 'ok')
+      .then((healthy) => { if (!controller.signal.aborted) setStatus(healthy ? 'API connected' : 'API unavailable') })
+      .catch(() => { if (!controller.signal.aborted) setStatus('API unavailable') })
+    return () => controller.abort()
+  }, [])
+
+  return <span className="connection" data-connected={status === 'API connected'}>{status}</span>
+}
+
+function AnalysisSkeleton() {
+  return (
+    <div className="analysis-loading">
+      <div className="loading-head" role="status" aria-live="polite">
+        <span className="spinner" aria-hidden="true" />
+        <div>
+          <p className="loading-title">Extracting requirements and checking evidence…</p>
+          <p className="muted loading-note">
+            Gemini reads the request, then verifies every quotation against the source.
+            Results appear only after both steps finish.
+          </p>
+        </div>
+      </div>
+      <div className="skeleton-workspace" aria-hidden="true">
+        <div className="skeleton-card">
+          <span className="skeleton sk-line sk-w30" />
+          <span className="skeleton sk-line sk-w80" />
+          <span className="skeleton sk-line sk-w60" />
+          <span className="skeleton sk-block" />
+        </div>
+        <div className="skeleton-card">
+          <span className="skeleton sk-line sk-w40" />
+          <span className="skeleton sk-card" />
+          <span className="skeleton sk-card" />
+          <span className="skeleton sk-card" />
+        </div>
+      </div>
+    </div>
+  )
+}
+
+export default function App() {
+  const [workspace, setWorkspace] = useState(loadWorkspace)
+  const [view, setView] = useState(currentView)
+  const [analysisRevision, setAnalysisRevision] = useState(0)
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState('')
+  const [invalid, setInvalid] = useState(false)
+  const [storageBlocked, setStorageBlocked] = useState(false)
+  const [notice, setNotice] = useState('')
+  const controllerRef = useRef<AbortController | null>(null)
+  const requestRef = useRef<HTMLTextAreaElement>(null)
+
+  const { request, analysis, draft, checkedIds } = workspace
+  const section = analysis && view !== 'request' ? (view ?? 'overview') : null
+  const characters = Array.from(request).length
+  const tooLong = characters > REQUEST_LIMIT
+  const validation = tooLong ? 'The request exceeds 12,000 characters.' : invalid ? 'Enter a client request to analyze.' : ''
+
+  useEffect(() => {
+    let blocked = false
+    try {
+      storeWorkspace(workspace)
+    } catch {
+      blocked = true
+    }
+    let active = true
+    queueMicrotask(() => { if (active) setStorageBlocked(blocked) })
+    return () => { active = false }
+  }, [workspace])
+
+  useEffect(() => () => controllerRef.current?.abort(), [])
+
+  useEffect(() => {
+    function handleHash() { setView(currentView()) }
+    window.addEventListener('hashchange', handleHash)
+    return () => window.removeEventListener('hashchange', handleHash)
+  }, [])
+
+  useEffect(() => {
+    const heading = document.getElementById(section ?? 'request')
+    heading?.focus({ preventScroll: true })
+    window.scrollTo(0, 0)
+  }, [section])
+
+  function openOverview() {
+    window.location.hash = 'overview'
+    setView('overview')
+  }
+
+  function changeRequest(value: string) {
+    setWorkspace((current) => ({ ...current, request: value }))
+    setError('')
+    setInvalid(false)
+    setNotice('')
+  }
+
+  async function submit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault()
+    if (controllerRef.current) return
+    if (tooLong || !request.trim()) {
+      setInvalid(true)
+      requestRef.current?.focus()
+      return
+    }
+    if (analysis && draft !== generateDraft(analysis) &&
+        !window.confirm('A new analysis will replace your edited brief. Continue?')) return
+
+    const controller = new AbortController()
+    controllerRef.current = controller
+    setBusy(true)
+    setError('')
+    setNotice('')
+    try {
+      const result = await requestAnalysis(request, AbortSignal.any([controller.signal, AbortSignal.timeout(65_000)]))
+      if (controller.signal.aborted) return
+      setWorkspace({
+        request,
+        analysis: result,
+        draft: generateDraft(result),
+        checkedIds: confirmedDeliverables(result).filter((item) => item.completed).map(({ id }) => id),
+      })
+      setAnalysisRevision((revision) => revision + 1)
+      openOverview()
+    } catch (failure) {
+      if (!controller.signal.aborted) {
+        setError(failure instanceof Error ? failure.message : 'Analysis failed. Try again.')
+      }
+    } finally {
+      if (controllerRef.current === controller) {
+        controllerRef.current = null
+        setBusy(false)
+      }
+    }
+  }
+
+  function clearSession() {
+    if (!window.confirm('Clear the request, analysis, checklist, and draft from this tab?')) return
+    controllerRef.current?.abort()
+    controllerRef.current = null
+    setWorkspace(emptyWorkspace())
+    setBusy(false)
+    setError('')
+    setInvalid(false)
+    setNotice('Session cleared.')
+    window.location.hash = 'request'
+    setView('request')
+  }
+
+  function toggle(id: string, checked: boolean) {
+    setWorkspace((current) => ({
+      ...current,
+      checkedIds: checked ? [...new Set([...current.checkedIds, id])] : current.checkedIds.filter((entry) => entry !== id),
+    }))
+  }
+
+  return (
+    <>
+      <a className="skip-link" href={`#${section ?? 'request'}`}>Skip to main content</a>
+      <header className="site-header">
+        <div className={`shell ${section ? 'product-shell' : 'intake-shell'} header-inner`}>
+          <a className="wordmark" href="#request">
+            <span className="brand-mark" aria-hidden="true" />
+            <span className="wordmark-name">BriefReady</span>
+            <span className="wordmark-sub" aria-hidden="true">ScopeTwin</span>
+          </a>
+          <div className="header-actions">
+            {analysis && (section
+              ? <a className="header-link" href="#request">Edit request</a>
+              : <a className="header-link" href="#overview">Back to workspace</a>)}
+            <button className="text-button" type="button" onClick={clearSession} disabled={!request && !analysis}>
+              Clear session
+            </button>
+          </div>
+        </div>
+      </header>
+
+      <main className={section ? 'shell product-shell' : 'shell intake-shell'}>
+        <div hidden={Boolean(section)} className="intake">
+          <div className="intro">
+            <p className="eyebrow">Project intake</p>
+            <h1 id="request" tabIndex={-1}>Create a project brief</h1>
+            <p className="intro-description">
+              Paste a client request to identify confirmed requirements, open decisions, and
+              questions for your next conversation.
+            </p>
+          </div>
+
+          <form className="card request-panel" aria-busy={busy} onSubmit={(event) => void submit(event)}>
+                <div className="field-bar">
+                  <label className="field-label" htmlFor="client-request">Client request</label>
+                  <button className="button secondary small" type="button" disabled={busy} onClick={() => {
+                    changeRequest(exampleRequest)
+                    requestRef.current?.focus()
+                  }}>Use example</button>
+                </div>
+                <Textarea
+                  id="client-request"
+                  ref={requestRef}
+                  className="request-input"
+                  aria-describedby={`counter privacy${validation ? ' request-validation' : ''}`}
+                  aria-invalid={Boolean(validation)}
+                  placeholder="Paste the client's request here…"
+                  value={request}
+                  readOnly={busy}
+                  onChange={(event) => changeRequest(event.target.value)}
+                  onPaste={(event) => {
+                    const input = event.currentTarget
+                    if (busy || input.selectionStart !== 0 || input.selectionEnd !== input.value.length) return
+                    const pasted = event.clipboardData?.getData('text/plain')
+                    if (!pasted) return
+                    event.preventDefault()
+                    changeRequest(pasted)
+                  }}
+                />
+                <div className="input-meta">
+                  <p className="validation" id="request-validation" role="alert">{validation}</p>
+                  <p className={tooLong ? 'counter validation' : 'counter muted'} id="counter">
+                    {formatter.format(characters)} / {formatter.format(REQUEST_LIMIT)} characters
+                  </p>
+                </div>
+                <div className="form-footer">
+                  <p id="privacy" className="muted privacy-note">
+                    Avoid pasting confidential information. Requests are sent to Gemini for analysis.
+                  </p>
+                  <button className="button primary" type="submit" disabled={busy || tooLong}>
+                    {busy && <span className="spinner light" aria-hidden="true" />}
+                    {busy ? 'Analyzing…' : error ? 'Retry analysis' : 'Analyze request'}
+                    {!busy && <span aria-hidden="true">→</span>}
+                  </button>
+                </div>
+                {error && (
+                  <div className="error-notice" role="alert">
+                    <strong>Analysis did not complete</strong>
+                    <p>{error}</p>
+                    <p className="muted">Your request text is kept. Adjust it or retry the analysis.</p>
+                  </div>
+                )}
+                {busy && <AnalysisSkeleton />}
+          </form>
+          {notice && <p className="notice" role="status">{notice}</p>}
+
+          <section className="intake-notes" aria-label="What BriefReady produces">
+            <p className="eyebrow">What you get</p>
+            <ul>
+              {intakePoints.map((point, index) => (
+                <li key={point.title}>
+                  <span className="intake-num" aria-hidden="true">{index + 1}</span>
+                  <div>
+                    <p className="intake-title">{point.title}</p>
+                    <p className="muted">{point.detail}</p>
+                  </div>
+                </li>
+              ))}
+            </ul>
+          </section>
+
+          {storageBlocked && <p className="notice" role="status">Session storage is unavailable. Your work may be lost on refresh.</p>}
+        </div>
+
+        {analysis && (
+          <div hidden={!section} className="product-view">
+            <Results
+              key={analysisRevision}
+              section={section ?? 'overview'}
+              brief={analysis}
+              draft={draft}
+              generatedDraft={generateDraft(analysis)}
+              checkedIds={checkedIds}
+              draftBusy={busy}
+              onSync={() => setWorkspace((current) => current.analysis
+                ? synchronizeBrief(current, clarificationSnapshot(current.analysis, current.decisionWeights, current.scope))
+                : current)}
+              scope={workspace.scope}
+              weights={workspace.decisionWeights ?? {}}
+              onWeight={(id, weight) => setWorkspace((current) => {
+                const next = { ...current.decisionWeights }
+                if (weight !== null) return { ...current, decisionWeights: { ...next, [id]: weight } }
+                delete next[id]
+                return { ...current, decisionWeights: next }
+              })}
+              requestChanged={request !== analysis.original_request}
+              onToggle={toggle}
+              onEdit={(value) => setWorkspace((current) => ({ ...current, draft: value }))}
+              scopeTwin={<ScopeTwin brief={analysis} state={workspace.scope} onChange={(scope) =>
+                setWorkspace((current) => current.analysis === analysis ? { ...current, scope } : current)
+              } />}
+            />
+          </div>
+        )}
+      </main>
+
+      <footer className={`shell ${section ? 'product-shell' : 'intake-shell'} site-footer`}>
+        <p>BriefReady + ScopeTwin</p>
+        <p className="footer-note">Evidence-first briefs for client requests.</p>
+        <ApiStatus />
+      </footer>
+    </>
+  )
+}

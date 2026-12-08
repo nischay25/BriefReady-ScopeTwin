@@ -1,0 +1,289 @@
+{
+  "$defs": {
+    "Comparison": {
+      "additionalProperties": false,
+      "properties": {
+        "requirement_id": {
+          "maxLength": 180,
+          "minLength": 1,
+          "title": "Requirement Id",
+          "type": "string"
+        },
+        "decision_id": {
+          "maxLength": 180,
+          "minLength": 1,
+          "title": "Decision Id",
+          "type": "string"
+        },
+        "evidence_requirement_id": {
+          "maxLength": 180,
+          "minLength": 1,
+          "title": "Evidence Requirement Id",
+          "type": "string"
+        },
+        "evidence": {
+          "$ref": "#/$defs/Evidence"
+        },
+        "uncertainty": {
+          "maxLength": 500,
+          "minLength": 1,
+          "title": "Uncertainty",
+          "type": "string"
+        },
+        "functional_difference": {
+          "maxLength": 500,
+          "minLength": 1,
+          "title": "Functional Difference",
+          "type": "string"
+        },
+        "question": {
+          "maxLength": 500,
+          "minLength": 1,
+          "title": "Question",
+          "type": "string"
+        },
+        "options": {
+          "items": {
+            "$ref": "#/$defs/TwinOption"
+          },
+          "maxItems": 2,
+          "minItems": 2,
+          "title": "Options",
+          "type": "array"
+        }
+      },
+      "required": [
+        "requirement_id",
+        "decision_id",
+        "evidence_requirement_id",
+        "evidence",
+        "uncertainty",
+        "functional_difference",
+        "question",
+        "options"
+      ],
+      "title": "Comparison",
+      "type": "object"
+    },
+    "Evidence": {
+      "additionalProperties": false,
+      "properties": {
+        "quote": {
+          "description": "Verbatim substring of original_request",
+          "minLength": 1,
+          "title": "Quote",
+          "type": "string"
+        }
+      },
+      "required": [
+        "quote"
+      ],
+      "title": "Evidence",
+      "type": "object"
+    },
+    "PreviewComponent": {
+      "additionalProperties": false,
+      "properties": {
+        "kind": {
+          "enum": [
+            "form",
+            "navigation",
+            "product_list",
+            "cart",
+            "calendar",
+            "time_slots",
+            "checkout",
+            "dashboard",
+            "approval",
+            "confirmation",
+            "workflow"
+          ],
+          "title": "Kind",
+          "type": "string"
+        },
+        "title": {
+          "maxLength": 180,
+          "minLength": 1,
+          "title": "Title",
+          "type": "string"
+        },
+        "items": {
+          "items": {
+            "maxLength": 180,
+            "minLength": 1,
+            "type": "string"
+          },
+          "maxItems": 8,
+          "minItems": 1,
+          "title": "Items",
+          "type": "array"
+        }
+      },
+      "required": [
+        "kind",
+        "title",
+        "items"
+      ],
+      "title": "PreviewComponent",
+      "type": "object"
+    },
+    "TechnicalComponent": {
+      "additionalProperties": false,
+      "properties": {
+        "name": {
+          "maxLength": 180,
+          "minLength": 1,
+          "title": "Name",
+          "type": "string"
+        },
+        "responsibility": {
+          "maxLength": 500,
+          "minLength": 1,
+          "title": "Responsibility",
+          "type": "string"
+        },
+        "category": {
+          "anyOf": [
+            {
+              "enum": [
+                "frontend",
+                "backend",
+                "storage",
+                "integration",
+                "responsibility",
+                "deliverable",
+                "testing"
+              ],
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Category"
+        }
+      },
+      "required": [
+        "name",
+        "responsibility"
+      ],
+      "title": "TechnicalComponent",
+      "type": "object"
+    },
+    "TwinOption": {
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "anyOf": [
+            {
+              "maxLength": 180,
+              "minLength": 1,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Id"
+        },
+        "title": {
+          "maxLength": 180,
+          "minLength": 1,
+          "title": "Title",
+          "type": "string"
+        },
+        "workflow": {
+          "items": {
+            "maxLength": 180,
+            "minLength": 1,
+            "type": "string"
+          },
+          "maxItems": 6,
+          "minItems": 2,
+          "title": "Workflow",
+          "type": "array"
+        },
+        "hypothetical_features": {
+          "items": {
+            "maxLength": 180,
+            "minLength": 1,
+            "type": "string"
+          },
+          "maxItems": 6,
+          "minItems": 1,
+          "title": "Hypothetical Features",
+          "type": "array"
+        },
+        "hypothetical_deliverables": {
+          "items": {
+            "maxLength": 180,
+            "minLength": 1,
+            "type": "string"
+          },
+          "maxItems": 6,
+          "minItems": 1,
+          "title": "Hypothetical Deliverables",
+          "type": "array"
+        },
+        "technical_components": {
+          "items": {
+            "$ref": "#/$defs/TechnicalComponent"
+          },
+          "maxItems": 8,
+          "minItems": 1,
+          "title": "Technical Components",
+          "type": "array"
+        },
+        "preview": {
+          "items": {
+            "$ref": "#/$defs/PreviewComponent"
+          },
+          "maxItems": 6,
+          "minItems": 1,
+          "title": "Preview",
+          "type": "array"
+        }
+      },
+      "required": [
+        "title",
+        "workflow",
+        "hypothetical_features",
+        "hypothetical_deliverables",
+        "technical_components",
+        "preview"
+      ],
+      "title": "TwinOption",
+      "type": "object"
+    }
+  },
+  "additionalProperties": false,
+  "properties": {
+    "status": {
+      "enum": [
+        "ready",
+        "no_meaningful_ambiguity",
+        "insufficient_information"
+      ],
+      "title": "Status",
+      "type": "string"
+    },
+    "comparison": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/Comparison"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    }
+  },
+  "required": [
+    "status",
+    "comparison"
+  ],
+  "title": "ScopeTwinResult",
+  "type": "object"
+}

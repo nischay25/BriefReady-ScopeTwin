@@ -1,0 +1,269 @@
+import { useEffect, useRef, useState, type FormEvent } from 'react'
+import type { Brief } from '../brief.generated'
+import type { TwinOption } from '../scope.generated'
+import { choices, requestScope, type Choice, type ScopeState } from '../scope'
+import { Preview } from './Preview'
+import { Textarea } from './ui/textarea'
+
+function Option({ option, letter }: { option: TwinOption; letter: 'A' | 'B' }) {
+  return (
+    <article className="card twin-option">
+      <header className="twin-option-head">
+        <span className="twin-badge" aria-hidden="true">{letter}</span>
+        <div>
+          <p className="eyebrow">Hypothetical interpretation</p>
+          <h3>{option.title}</h3>
+        </div>
+      </header>
+
+      <div className="twin-preview">
+        <div className="preview-stack">
+          {option.preview.map((component, index) => <Preview key={index} component={component} />)}
+        </div>
+      </div>
+
+      <section className="twin-block" aria-label={`Interpretation ${letter} user workflow`}>
+        <h4>User workflow</h4>
+        <ol className="twin-steps">{option.workflow.map((step, index) => <li key={index}>{step}</li>)}</ol>
+      </section>
+
+      <section className="twin-block" aria-label={`Interpretation ${letter} hypothetical deliverables`}>
+        <h4>Hypothetical deliverables</h4>
+        <ul className="chip-list">{option.hypothetical_deliverables.map((item, index) => <li key={index}>{item}</li>)}</ul>
+      </section>
+
+      <details className="twin-details">
+        <summary>Features and technical components</summary>
+        <div className="twin-details-body">
+          <h4>Hypothetical features</h4>
+          <ul className="twin-list">{option.hypothetical_features.map((item, index) => <li key={index}>{item}</li>)}</ul>
+          <h4>Technical components</h4>
+          <ul className="twin-components">
+            {option.technical_components.map((item, index) => (
+              <li key={index}><strong>{item.name}</strong> <span className="muted">{item.responsibility}</span></li>
+            ))}
+          </ul>
+        </div>
+      </details>
+
+      <p className="hypothetical-note">Hypothetical only — this is not confirmed client scope.</p>
+    </article>
+  )
+}
+
+function TwinSkeleton() {
+  return (
+    <div className="twin-skeleton" aria-hidden="true">
+      {[0, 1].map((card) => (
+        <div className="skeleton-card" key={card}>
+          <span className="skeleton sk-line sk-w30" />
+          <span className="skeleton sk-line sk-w70" />
+          <span className="skeleton sk-window" />
+          <span className="skeleton sk-line sk-w90" />
+          <span className="skeleton sk-line sk-w60" />
+        </div>
+      ))}
+    </div>
+  )
+}
+
+function ClientDecision({ state, onChange }: { state: ScopeState; onChange: (state: ScopeState) => void }) {
+  const recorded = state.clarification
+  const [note, setNote] = useState('')
+  const [confirmed, setConfirmed] = useState(false)
+
+  function choose(choice: Choice) {
+    onChange({ ...state, choice })
+    setNote('')
+    setConfirmed(false)
+  }
+
+  function record(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault()
+    if (!confirmed || !note.trim() || !state.choice || state.choice === 'clarify') return
+    onChange({
+      ...state,
+      clarification: { choice: state.choice, note: note.trim(), recordedAt: new Date().toISOString() },
+    })
+    setNote('')
+    setConfirmed(false)
+  }
+
+  return (
+    <form className="card panel-content twin-decision" onSubmit={record}>
+      <div className="card-head">
+        <div>
+          <p className="eyebrow">Client check</p>
+          <h3>Record the client’s decision</h3>
+        </div>
+      </div>
+      <fieldset>
+        <legend className="field-label">Your assessment</legend>
+        <div className="twin-choices">{(Object.keys(choices) as Choice[]).map((choice) => (
+          <label className="twin-choice" key={choice}>
+            <input type="radio" name="twin-choice" checked={state.choice === choice} onChange={() => choose(choice)} />
+            {choices[choice]}
+          </label>
+        ))}</div>
+      </fieldset>
+      {state.choice && state.choice !== 'clarify' && (
+        <>
+          <label className="field-label" htmlFor="clarification-note">Client clarification or reference</label>
+          <Textarea
+            id="clarification-note"
+            value={note}
+            maxLength={1000}
+            placeholder="What the client said, and where it was recorded…"
+            onChange={(event) => setNote(event.target.value)}
+          />
+          <label className="twin-choice twin-confirm-choice">
+            <input type="checkbox" checked={confirmed} onChange={(event) => setConfirmed(event.target.checked)} />
+            The client explicitly clarified this decision.
+          </label>
+          <button className="button secondary" disabled={!confirmed || !note.trim()} type="submit">
+            Record client clarification
+          </button>
+        </>
+      )}
+      {recorded && (
+        <div className="notice recorded-notice" role="status">
+          <strong>Client clarification recorded</strong>
+          <p>{choices[recorded.choice]}</p>
+          <p className="twin-note">{recorded.note}</p>
+          <time dateTime={recorded.recordedAt}>{new Date(recorded.recordedAt).toLocaleString()}</time>
+          <p>This record is linked to the decision and source above. Evidence review and the checklist are unchanged.</p>
+        </div>
+      )}
+    </form>
+  )
+}
+
+export function ScopeTwin({ brief, state, onChange }: {
+  brief: Brief; state?: ScopeState; onChange: (state: ScopeState) => void
+}) {
+  const [loading, setLoading] = useState(false)
+  const [error, setError] = useState('')
+  const controller = useRef<AbortController | null>(null)
+  useEffect(() => () => controller.current?.abort(), [brief])
+
+  async function compare() {
+    if (controller.current && !controller.current.signal.aborted) return
+    const active = new AbortController()
+    controller.current = active
+    setLoading(true)
+    setError('')
+    try {
+      const result = await requestScope(brief, AbortSignal.any([active.signal, AbortSignal.timeout(65_000)]))
+      if (!active.signal.aborted) onChange({ result })
+    } catch (failure) {
+      if (!active.signal.aborted) setError(failure instanceof Error ? failure.message : 'ScopeTwin could not compare workflows.')
+    } finally {
+      if (controller.current === active) {
+        controller.current = null
+        setLoading(false)
+      }
+    }
+  }
+
+  const pair = state?.result.comparison
+  const linkedDecision = pair ? brief.decisions.find((decision) => decision.id === pair.decision_id) : undefined
+  return (
+    <section className="scope-twin" aria-labelledby="scope-twin">
+      <header className="twin-hero">
+        <div className="twin-hero-copy">
+          <p className="eyebrow">Flagship simulation</p>
+          <h2 id="scope-twin" tabIndex={-1}>ScopeTwin</h2>
+          <p className="page-lede">
+            Two plausible readings of one ambiguous decision, simulated side by side. Each
+            interpretation declares its assumptions and shows the workflow it would create.
+            Nothing here is a client requirement.
+          </p>
+        </div>
+        {!state && (
+          <button className="button primary twin-cta" type="button" disabled={loading} onClick={() => void compare()}>
+            {loading ? 'Comparing workflows…' : error ? 'Retry comparison' : 'Compare possible workflows'}
+          </button>
+        )}
+      </header>
+
+      {loading && (
+        <div className="twin-loading">
+          <div className="loading-head" role="status" aria-live="polite">
+            <span className="spinner" aria-hidden="true" />
+            <div>
+              <p className="loading-title">Building two workflow simulations…</p>
+              <p className="muted loading-note">Checking possible interpretations against the locked evidence, then verifying that each option preserves the confirmed scope.</p>
+            </div>
+          </div>
+          <TwinSkeleton />
+        </div>
+      )}
+
+      {error && (
+        <div className="error-notice" role="alert">
+          <div>
+            <strong>ScopeTwin could not compare these workflows</strong>
+            <p>{error}</p>
+            <p className="muted">Your analysis is unchanged. Retry when the API is available.</p>
+          </div>
+        </div>
+      )}
+
+      {!state && !loading && (
+        <div className="empty-state twin-empty">
+          <div className="empty-steps" aria-hidden="true">
+            <span>A</span><span className="empty-link" /><span>B</span>
+          </div>
+          <h3>No simulation yet</h3>
+          <p>
+            ScopeTwin picks the most consequential unresolved decision and turns it into two
+            compatible workflows. You will see each workflow, its hypothetical deliverables,
+            and the technical components it changes.
+          </p>
+        </div>
+      )}
+
+      {state?.result.status === 'no_meaningful_ambiguity' && (
+        <p className="notice">No meaningful simulation is necessary for this review.</p>
+      )}
+      {state?.result.status === 'insufficient_information' && (
+        <p className="notice">There is not enough evidence for two compatible interpretations. Clarify the request first.</p>
+      )}
+
+      {state && pair && (
+        <>
+          <div className="card panel-content twin-evidence">
+            <div className="twin-evidence-grid">
+              <figure className="evidence-figure">
+                <figcaption>Ambiguous wording</figcaption>
+                <blockquote>{pair.evidence.quote}</blockquote>
+                {linkedDecision && (
+                  <p className="evidence-decision">
+                    <span className="eyebrow">Linked decision</span>
+                    {linkedDecision.description}
+                  </p>
+                )}
+              </figure>
+              <dl className="twin-facts">
+                <div><dt>Why it matters</dt><dd>{pair.uncertainty}</dd></div>
+                <div><dt>What changes</dt><dd>{pair.functional_difference}</dd></div>
+                <div><dt>Ask the client</dt><dd>{pair.question}</dd></div>
+              </dl>
+            </div>
+          </div>
+
+          <div className="twin-grid">
+            <Option letter="A" option={pair.options[0]} />
+            <Option letter="B" option={pair.options[1]} />
+          </div>
+
+          <div className="twin-actions">
+            <a href="#scope-impact-title" className="button secondary">Compare scope impact</a>
+          </div>
+
+          <ClientDecision state={state} onChange={onChange} />
+        </>
+      )}
+    </section>
+  )
+}

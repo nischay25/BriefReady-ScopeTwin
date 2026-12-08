@@ -1,0 +1,10 @@
+export const workspaceLinks = [
+  ['overview', 'Overview'],
+  ['review', 'Requirements'],
+  ['scope-twin', 'ScopeTwin'],
+  ['scope-impact-title', 'Scope Impact'],
+  ['questions-title', 'Client Questions'],
+  ['brief', 'Final Brief'],
+] as const
+
+export type WorkspaceSection = typeof workspaceLinks[number][0]

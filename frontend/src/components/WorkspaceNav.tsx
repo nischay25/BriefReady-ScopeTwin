@@ -1,0 +1,147 @@
+import type { KeyboardEvent, ReactNode } from 'react'
+import type { Brief } from '../brief.generated'
+import { workspaceLinks, type WorkspaceSection } from '../workspace-navigation'
+
+const iconProps = {
+  viewBox: '0 0 20 20',
+  width: 18,
+  height: 18,
+  fill: 'none',
+  stroke: 'currentColor',
+  strokeWidth: 1.5,
+  strokeLinecap: 'round' as const,
+  strokeLinejoin: 'round' as const,
+  'aria-hidden': true,
+}
+
+const icons: Record<WorkspaceSection, ReactNode> = {
+  overview: (
+    <svg {...iconProps}>
+      <rect x="3" y="3" width="6" height="6" rx="1.2" />
+      <rect x="11" y="3" width="6" height="6" rx="1.2" />
+      <rect x="3" y="11" width="6" height="6" rx="1.2" />
+      <rect x="11" y="11" width="6" height="6" rx="1.2" />
+    </svg>
+  ),
+  review: (
+    <svg {...iconProps}>
+      <path d="M5 3.5h8l2.5 2.5v10.5H5z" />
+      <path d="M7.5 8h5M7.5 11h5M7.5 14h3" />
+    </svg>
+  ),
+  'scope-twin': (
+    <svg {...iconProps}>
+      <rect x="2.5" y="4" width="6.5" height="12" rx="1.4" />
+      <rect x="11" y="4" width="6.5" height="12" rx="1.4" />
+      <path d="M9 10h2" />
+    </svg>
+  ),
+  'scope-impact-title': (
+    <svg {...iconProps}>
+      <path d="M3 16.5h14" />
+      <path d="M5.5 16.5v-5M10 16.5V7M14.5 16.5v-8" />
+    </svg>
+  ),
+  'questions-title': (
+    <svg {...iconProps}>
+      <circle cx="10" cy="10" r="7" />
+      <path d="M7.8 7.8a2.3 2.3 0 1 1 3.4 2c-.7.4-1.2.9-1.2 1.7" />
+      <path d="M10 14.6v.2" />
+    </svg>
+  ),
+  brief: (
+    <svg {...iconProps}>
+      <path d="M5 3h7l3 3v11H5z" />
+      <path d="M8 7.5h4M8 10.5h4M8 13.5h2.5" />
+    </svg>
+  ),
+}
+
+const captions: Record<WorkspaceSection, string> = {
+  overview: 'Summary and checklist',
+  review: 'Evidence and classification',
+  'scope-twin': 'Workflows side by side',
+  'scope-impact-title': 'Component comparison',
+  'questions-title': 'Ranked by coverage',
+  brief: 'Edit and export',
+}
+
+function nextFocus(event: KeyboardEvent<HTMLElement>) {
+  const links = Array.from(event.currentTarget.querySelectorAll<HTMLAnchorElement>('a[data-section]'))
+  const current = links.indexOf(document.activeElement as HTMLAnchorElement)
+  if (current < 0) return
+  let next = current
+  if (event.key === 'ArrowDown' || event.key === 'ArrowRight') next = Math.min(links.length - 1, current + 1)
+  else if (event.key === 'ArrowUp' || event.key === 'ArrowLeft') next = Math.max(0, current - 1)
+  else if (event.key === 'Home') next = 0
+  else if (event.key === 'End') next = links.length - 1
+  else return
+  event.preventDefault()
+  links[next]?.focus()
+}
+
+export function WorkspaceNav({ section, brief, checkedIds, deliverableIds }: {
+  section: WorkspaceSection
+  brief: Brief
+  checkedIds: string[]
+  deliverableIds: string[]
+}) {
+  const counts = { Confirmed: 0, Unclear: 0, Missing: 0 }
+  for (const requirement of brief.requirements) counts[requirement.status] += 1
+  const checked = deliverableIds.filter((id) => checkedIds.includes(id)).length
+
+  return (
+    <aside className="workspace-sidebar" aria-label="Workspace sidebar">
+      <div className="sidebar-head">
+        <p className="eyebrow">Analysis workspace</p>
+      </div>
+      <nav className="workspace-nav" aria-label="Analysis workspace" onKeyDown={nextFocus}>
+        {workspaceLinks.map(([id, title]) => (
+          <a
+            key={id}
+            href={`#${id}`}
+            data-section={id}
+            aria-current={section === id ? 'page' : undefined}
+          >
+            <span className="nav-icon" aria-hidden="true">{icons[id]}</span>
+            <span className="nav-text">
+              <span className="nav-title">{title}</span>
+              <span className="nav-caption" aria-hidden="true">{captions[id]}</span>
+            </span>
+          </a>
+        ))}
+      </nav>
+      <nav className="sidebar-summary" aria-label="Review status">
+        <p className="eyebrow">Review status</p>
+        <div className="summary-row" data-tone="confirmed">
+          <span className="status-dot" aria-hidden="true" />
+          <span className="summary-label">Confirmed</span>
+          <span className="summary-value">{counts.Confirmed}</span>
+        </div>
+        <div className="summary-row" data-tone="unclear">
+          <span className="status-dot" aria-hidden="true" />
+          <span className="summary-label">Unclear</span>
+          <span className="summary-value">{counts.Unclear}</span>
+        </div>
+        <div className="summary-row" data-tone="missing">
+          <span className="status-dot" aria-hidden="true" />
+          <span className="summary-label">Missing</span>
+          <span className="summary-value">{counts.Missing}</span>
+        </div>
+        <div className="summary-progress">
+          <div className="summary-row">
+            <span className="summary-label">Deliverables</span>
+            <span className="summary-value">{checked}/{deliverableIds.length}</span>
+          </div>
+          <span className="progress-track" aria-hidden="true">
+            <span
+              className="progress-fill"
+              style={{ width: deliverableIds.length ? `${(checked / deliverableIds.length) * 100}%` : '0%' }}
+            />
+          </span>
+        </div>
+        <p className="sidebar-hint">Use ↑ and ↓ to move between sections.</p>
+      </nav>
+    </aside>
+  )
+}

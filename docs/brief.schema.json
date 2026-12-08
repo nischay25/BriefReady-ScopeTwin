@@ -1,0 +1,386 @@
+{
+  "$defs": {
+    "Complexity": {
+      "enum": [
+        "low",
+        "medium",
+        "high"
+      ],
+      "title": "Complexity",
+      "type": "string"
+    },
+    "Decision": {
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "title": "Id",
+          "type": "string"
+        },
+        "requirement_ids": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Requirement Ids",
+          "type": "array"
+        },
+        "description": {
+          "title": "Description",
+          "type": "string"
+        },
+        "weight": {
+          "exclusiveMinimum": 0,
+          "title": "Weight",
+          "type": "number"
+        },
+        "resolution": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Resolution"
+        }
+      },
+      "required": [
+        "id",
+        "requirement_ids",
+        "description",
+        "weight",
+        "resolution"
+      ],
+      "title": "Decision",
+      "type": "object"
+    },
+    "Deliverable": {
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "title": "Id",
+          "type": "string"
+        },
+        "description": {
+          "title": "Description",
+          "type": "string"
+        },
+        "requirement_ids": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Requirement Ids",
+          "type": "array"
+        },
+        "completed": {
+          "title": "Completed",
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "id",
+        "description",
+        "requirement_ids",
+        "completed"
+      ],
+      "title": "Deliverable",
+      "type": "object"
+    },
+    "Evidence": {
+      "additionalProperties": false,
+      "properties": {
+        "quote": {
+          "description": "Verbatim substring of original_request",
+          "minLength": 1,
+          "title": "Quote",
+          "type": "string"
+        }
+      },
+      "required": [
+        "quote"
+      ],
+      "title": "Evidence",
+      "type": "object"
+    },
+    "Impact": {
+      "additionalProperties": false,
+      "properties": {
+        "component": {
+          "title": "Component",
+          "type": "string"
+        },
+        "change": {
+          "title": "Change",
+          "type": "string"
+        },
+        "complexity": {
+          "$ref": "#/$defs/Complexity"
+        },
+        "rationale": {
+          "title": "Rationale",
+          "type": "string"
+        }
+      },
+      "required": [
+        "component",
+        "change",
+        "complexity",
+        "rationale"
+      ],
+      "title": "Impact",
+      "type": "object"
+    },
+    "Interpretation": {
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "title": "Id",
+          "type": "string"
+        },
+        "title": {
+          "title": "Title",
+          "type": "string"
+        },
+        "summary": {
+          "title": "Summary",
+          "type": "string"
+        },
+        "assumed_decision_ids": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Assumed Decision Ids",
+          "type": "array"
+        },
+        "simulation_steps": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Simulation Steps",
+          "type": "array"
+        },
+        "impacts": {
+          "items": {
+            "$ref": "#/$defs/Impact"
+          },
+          "title": "Impacts",
+          "type": "array"
+        }
+      },
+      "required": [
+        "id",
+        "title",
+        "summary",
+        "assumed_decision_ids",
+        "simulation_steps",
+        "impacts"
+      ],
+      "title": "Interpretation",
+      "type": "object"
+    },
+    "Question": {
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "title": "Id",
+          "type": "string"
+        },
+        "prompt": {
+          "title": "Prompt",
+          "type": "string"
+        },
+        "decision_ids": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Decision Ids",
+          "type": "array"
+        },
+        "conditional_decision_ids": {
+          "anyOf": [
+            {
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Conditional Decision Ids"
+        }
+      },
+      "required": [
+        "id",
+        "prompt",
+        "decision_ids"
+      ],
+      "title": "Question",
+      "type": "object"
+    },
+    "Requirement": {
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "title": "Id",
+          "type": "string"
+        },
+        "description": {
+          "title": "Description",
+          "type": "string"
+        },
+        "status": {
+          "$ref": "#/$defs/RequirementStatus"
+        },
+        "evidence": {
+          "items": {
+            "$ref": "#/$defs/Evidence"
+          },
+          "title": "Evidence",
+          "type": "array"
+        },
+        "kind": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/RequirementKind"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "review_reason": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ReviewReason"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "review_candidate": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Unverified candidate wording for human review",
+          "title": "Review Candidate"
+        }
+      },
+      "required": [
+        "id",
+        "description",
+        "status",
+        "evidence"
+      ],
+      "title": "Requirement",
+      "type": "object"
+    },
+    "RequirementKind": {
+      "enum": [
+        "deliverable",
+        "feature",
+        "constraint",
+        "deadline",
+        "responsibility"
+      ],
+      "title": "RequirementKind",
+      "type": "string"
+    },
+    "RequirementStatus": {
+      "enum": [
+        "Confirmed",
+        "Unclear",
+        "Missing"
+      ],
+      "title": "RequirementStatus",
+      "type": "string"
+    },
+    "ReviewReason": {
+      "enum": [
+        "ambiguity",
+        "contradiction",
+        "invalid_quote",
+        "missing",
+        "uncertain",
+        "unsupported"
+      ],
+      "title": "ReviewReason",
+      "type": "string"
+    }
+  },
+  "additionalProperties": false,
+  "properties": {
+    "original_request": {
+      "title": "Original Request",
+      "type": "string"
+    },
+    "requirements": {
+      "items": {
+        "$ref": "#/$defs/Requirement"
+      },
+      "title": "Requirements",
+      "type": "array"
+    },
+    "decisions": {
+      "items": {
+        "$ref": "#/$defs/Decision"
+      },
+      "title": "Decisions",
+      "type": "array"
+    },
+    "deliverables": {
+      "items": {
+        "$ref": "#/$defs/Deliverable"
+      },
+      "title": "Deliverables",
+      "type": "array"
+    },
+    "interpretations": {
+      "items": {
+        "$ref": "#/$defs/Interpretation"
+      },
+      "title": "Interpretations",
+      "type": "array"
+    },
+    "questions": {
+      "items": {
+        "$ref": "#/$defs/Question"
+      },
+      "title": "Questions",
+      "type": "array"
+    },
+    "analysis_token": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Analysis Token"
+    }
+  },
+  "required": [
+    "original_request",
+    "requirements",
+    "decisions",
+    "deliverables",
+    "interpretations",
+    "questions"
+  ],
+  "title": "Brief",
+  "type": "object"
+}
