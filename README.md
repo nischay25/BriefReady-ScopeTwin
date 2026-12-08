@@ -6,6 +6,19 @@ BriefReady turns ambiguous client requests into evidence-backed draft briefs. Th
 
 See the [AI assistance record](docs/ai-assistance.md) for how Team Omni used Codex and Freebuff.
 
+## Hosting
+
+The [Render Blueprint](render.yaml) defines a Free Python web service from
+`main` and uses `/api/health` for health checks. Enter `GEMINI_API_KEY` and
+`GEMINI_MODEL` in Render. The Blueprint generates a persistent signing secret
+so analysis handoffs remain valid across instance restarts.
+
+Use `frontend` as the Vercel project root, select Vite, and set Node.js to
+24.x. The production `/api/*` rewrite must target the deployed Render origin.
+This keeps browser requests same-origin, so FastAPI does not require CORS
+headers for the hosted frontend. Gemini credentials belong only in Render.
+On the free tier, Render can take about a minute to wake after inactivity.
+
 ## Local setup
 
 Use Python 3.11 or later and Node.js 24 with npm. Run these PowerShell commands from the repository root.
