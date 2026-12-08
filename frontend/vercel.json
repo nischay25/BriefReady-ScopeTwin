@@ -10,7 +10,7 @@
   "rewrites": [
     {
       "source": "/api/:path*",
-      "destination": "https://briefready-scopetwin-api.onrender.com/api/:path*"
+      "destination": "https://briefready-scopetwin-us-api.onrender.com/api/:path*"
     }
   ]
 }

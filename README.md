@@ -8,14 +8,17 @@ See the [AI assistance record](docs/ai-assistance.md) for how Team Omni used Cod
 
 ## Hosting
 
-The [Render Blueprint](render.yaml) defines a Free Python web service from
+- [Public website on Vercel](https://briefready-scopetwin.vercel.app/)
+- [Backend health on Render](https://briefready-scopetwin-us-api.onrender.com/api/health)
+
+The [Oregon Render Blueprint](render-oregon.yaml) defines a Free Python web service from
 `main` and uses `/api/health` for health checks. Enter `GEMINI_API_KEY` and
 `GEMINI_MODEL` in Render. The Blueprint generates a persistent signing secret
 so analysis handoffs remain valid across instance restarts.
 
 Use `frontend` as the Vercel project root, select Vite, and set Node.js to
 24.x. The [production rewrite](frontend/vercel.json) forwards `/api/*` to the
-[Render backend](https://briefready-scopetwin-api.onrender.com/api/health).
+[Oregon Render backend](https://briefready-scopetwin-us-api.onrender.com/api/health).
 This keeps browser requests same-origin, so FastAPI does not require CORS
 headers for the hosted frontend. Gemini credentials belong only in Render.
 On the free tier, Render can take about a minute to wake after inactivity.
