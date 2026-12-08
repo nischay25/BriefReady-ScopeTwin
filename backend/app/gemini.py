@@ -57,7 +57,7 @@ class GeminiModel:
 
     async def generate(self, instruction: str, payload: dict, schema: type[Result]) -> Result:
         options = types.HttpOptions(
-            timeout=12_000,
+            timeout=18_000,
             retry_options=types.HttpRetryOptions(
                 attempts=2,
                 initial_delay=0.5,
@@ -76,6 +76,10 @@ class GeminiModel:
                                 response_mime_type="application/json",
                                 response_json_schema=generation_schema(schema),
                                 max_output_tokens=8192,
+                                thinking_config=(
+                                    types.ThinkingConfig(thinking_level=types.ThinkingLevel.LOW)
+                                    if self.model == "gemini-3.5-flash" else None
+                                ),
                             ),
                         )
                 # An actual schema-constrained generation verifies support for this model
