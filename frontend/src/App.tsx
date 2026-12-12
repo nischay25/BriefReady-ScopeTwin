@@ -1,7 +1,11 @@
-import { useEffect, useRef, useState, type FormEvent } from 'react'
+import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react'
 import { requestAnalysis } from './api'
 import { Results } from './components/Results'
 import { ScopeTwin } from './components/ScopeTwin'
+import { effectiveScope } from './effective-scope'
+import { saveScopeVersion } from './scope-versions'
+import { recordedDecisions } from './scope'
+import { useSlowOperation } from './use-slow-operation'
 import { Textarea } from './components/ui/textarea'
 import { workspaceLinks, type WorkspaceSection } from './workspace-navigation'
 import {
@@ -26,10 +30,11 @@ function currentView(): WorkspaceSection | 'request' | null {
 
 function ApiStatus() {
   const [status, setStatus] = useState('Checking API')
+  const slow = useSlowOperation(status === 'Checking API')
 
   useEffect(() => {
     const controller = new AbortController()
-    const signal = AbortSignal.any([controller.signal, AbortSignal.timeout(5_000)])
+    const signal = AbortSignal.any([controller.signal, AbortSignal.timeout(65_000)])
     fetch('/api/health', { signal })
       .then(async (response) => response.ok && (await response.json())?.status === 'ok')
       .then((healthy) => { if (!controller.signal.aborted) setStatus(healthy ? 'API connected' : 'API unavailable') })
@@ -37,10 +42,13 @@ function ApiStatus() {
     return () => controller.abort()
   }, [])
 
-  return <span className="connection" data-connected={status === 'API connected'}>{status}</span>
+  return <span role="status" className="connection" data-connected={status === 'API connected'}>
+    {slow ? 'Backend may be starting…' : status}
+  </span>
 }
 
-function AnalysisSkeleton() {
+function AnalysisSkeleton({ onCancel }: { onCancel: () => void }) {
+  const slow = useSlowOperation(true)
   return (
     <div className="analysis-loading">
       <div className="loading-head" role="status" aria-live="polite">
@@ -51,8 +59,10 @@ function AnalysisSkeleton() {
             Gemini reads the request, then verifies every quotation against the source.
             Results appear only after both steps finish.
           </p>
+          {slow && <p className="muted loading-note">The backend may be starting, or Gemini may be taking longer than usual. Your request and saved work are still here.</p>}
         </div>
       </div>
+      <button className="button secondary" type="button" onClick={onCancel}>Cancel analysis</button>
       <div className="skeleton-workspace" aria-hidden="true">
         <div className="skeleton-card">
           <span className="skeleton sk-line sk-w30" />
@@ -84,6 +94,7 @@ export default function App() {
   const requestRef = useRef<HTMLTextAreaElement>(null)
 
   const { request, analysis, draft, checkedIds } = workspace
+  const effective = useMemo(() => analysis ? effectiveScope(analysis, workspace.scope) : null, [analysis, workspace.scope])
   const section = analysis && view !== 'request' ? (view ?? 'overview') : null
   const characters = Array.from(request).length
   const tooLong = characters > REQUEST_LIMIT
@@ -135,8 +146,9 @@ export default function App() {
       requestRef.current?.focus()
       return
     }
-    if (analysis && draft !== generateDraft(analysis) &&
-        !window.confirm('A new analysis will replace your edited brief. Continue?')) return
+    if ((draft && (!analysis || draft !== generateDraft(analysis))) || recordedDecisions(workspace.scope).length) {
+      if (!window.confirm('A new analysis will replace the working brief and recorded decisions. Saved scope versions stay available. Continue?')) return
+    }
 
     const controller = new AbortController()
     controllerRef.current = controller
@@ -146,11 +158,14 @@ export default function App() {
     try {
       const result = await requestAnalysis(request, AbortSignal.any([controller.signal, AbortSignal.timeout(65_000)]))
       if (controller.signal.aborted) return
-      setWorkspace({
-        request,
-        analysis: result,
-        draft: generateDraft(result),
-        checkedIds: confirmedDeliverables(result).filter((item) => item.completed).map(({ id }) => id),
+      const savedAt = new Date().toISOString()
+      setWorkspace((current) => {
+        const history = current.scopeVersions?.length ? saveScopeVersion(current.scopeVersions, result, undefined, savedAt) : undefined
+        return {
+          request, analysis: result, draft: generateDraft(result),
+          checkedIds: confirmedDeliverables(result).filter((item) => item.completed).map(({ id }) => id),
+          scopeVersions: history?.versions, scopeCurrentVersion: history?.version, scopeVersionNotice: history?.message,
+        }
       })
       setAnalysisRevision((revision) => revision + 1)
       openOverview()
@@ -166,8 +181,15 @@ export default function App() {
     }
   }
 
+  function cancelAnalysis() {
+    controllerRef.current?.abort()
+    controllerRef.current = null
+    setBusy(false)
+    setNotice('Stopped waiting for analysis. Your request and saved work are unchanged.')
+  }
+
   function clearSession() {
-    if (!window.confirm('Clear the request, analysis, checklist, and draft from this tab?')) return
+    if (!window.confirm('Clear the request, analysis, checklist, draft, and saved scope versions from this tab?')) return
     controllerRef.current?.abort()
     controllerRef.current = null
     setWorkspace(emptyWorkspace())
@@ -200,7 +222,8 @@ export default function App() {
             {analysis && (section
               ? <a className="header-link" href="#request">Edit request</a>
               : <a className="header-link" href="#overview">Back to workspace</a>)}
-            <button className="text-button" type="button" onClick={clearSession} disabled={!request && !analysis}>
+            <button className="text-button" type="button" onClick={clearSession}
+              disabled={!request && !analysis && !draft && !workspace.storageReadFailed && !workspace.scopeVersions?.length}>
               Clear session
             </button>
           </div>
@@ -268,7 +291,7 @@ export default function App() {
                     <p className="muted">Your request text is kept. Adjust it or retry the analysis.</p>
                   </div>
                 )}
-                {busy && <AnalysisSkeleton />}
+                {busy && <AnalysisSkeleton onCancel={cancelAnalysis} />}
           </form>
           {notice && <p className="notice" role="status">{notice}</p>}
 
@@ -287,22 +310,50 @@ export default function App() {
             </ul>
           </section>
 
-          {storageBlocked && <p className="notice" role="status">Session storage is unavailable. Your work may be lost on refresh.</p>}
+          {workspace.storageReadFailed && <p className="notice" role="alert">This tab’s saved session could not be read. It is kept until a new analysis succeeds or you clear the session. Keep this tab open while editing.</p>}
+          {!analysis && draft && <label className="field-label">Recovered draft · copy your edits before running a new analysis
+            <Textarea value={draft} readOnly />
+          </label>}
         </div>
 
-        {analysis && (
+        {storageBlocked && <p className="notice shell" role="alert">The latest changes could not be saved in this tab. Keep it open and copy important edits before refreshing.</p>}
+        {analysis && effective && (
           <div hidden={!section} className="product-view">
             <Results
               key={analysisRevision}
               section={section ?? 'overview'}
               brief={analysis}
               draft={draft}
-              generatedDraft={generateDraft(analysis)}
+              effective={effective}
+              generatedDraft={(workspace.generatedBase ?? generateDraft(analysis)) +
+                (workspace.syncedSection ? `\n\n${workspace.syncedSection}` : '')}
               checkedIds={checkedIds}
               draftBusy={busy}
-              onSync={() => setWorkspace((current) => current.analysis
-                ? synchronizeBrief(current, clarificationSnapshot(current.analysis, current.decisionWeights, current.scope))
+              scopeVersions={workspace.scopeVersions ?? []}
+              scopeCurrentVersion={workspace.scopeCurrentVersion}
+              scopeVersionNotice={workspace.scopeVersionNotice}
+              storageBlocked={storageBlocked}
+              onSaveScope={() => {
+                const savedAt = new Date().toISOString()
+                setWorkspace((current) => {
+                  if (!current.analysis) return current
+                  const saved = saveScopeVersion(current.scopeVersions ?? [], current.analysis, current.scope, savedAt)
+                  return { ...current, scopeVersions: saved.versions, scopeCurrentVersion: saved.version, scopeVersionNotice: saved.message }
+                })
+              }}
+              mergeRequired={!!workspace.mergeRequired}
+              reviewScope={workspace.mergeRequired ? clarificationSnapshot(analysis, workspace.decisionWeights, workspace.scope) : undefined}
+              onSync={(reviewed) => setWorkspace((current) => current.analysis
+                ? synchronizeBrief(current, clarificationSnapshot(current.analysis, current.decisionWeights, current.scope), { reviewed })
                 : current)}
+              onReset={() => setWorkspace((current) => {
+                if (!current.analysis) return current
+                const base = generateDraft(current.analysis, current.scope, current.decisionWeights)
+                const snapshot = current.scope?.records?.length || current.scope?.clarification
+                  ? clarificationSnapshot(current.analysis, current.decisionWeights, current.scope) : undefined
+                return { ...current, generatedBase: base, syncedSection: snapshot, mergeRequired: undefined,
+                  draft: snapshot ? `${base}\n\n${snapshot}` : base }
+              })}
               scope={workspace.scope}
               weights={workspace.decisionWeights ?? {}}
               onWeight={(id, weight) => setWorkspace((current) => {
@@ -314,9 +365,19 @@ export default function App() {
               requestChanged={request !== analysis.original_request}
               onToggle={toggle}
               onEdit={(value) => setWorkspace((current) => ({ ...current, draft: value }))}
-              scopeTwin={<ScopeTwin brief={analysis} state={workspace.scope} onChange={(scope) =>
-                setWorkspace((current) => current.analysis === analysis ? { ...current, scope } : current)
-              } />}
+              scopeTwin={<ScopeTwin brief={analysis} state={workspace.scope} weights={workspace.decisionWeights ?? {}}
+                onChange={(update, scopeChanged) => setWorkspace((current) => {
+                  if (current.analysis !== analysis) return current
+                  const scope = update(current.scope)
+                  if (!scopeChanged) return { ...current, scope }
+                  const { approved } = effectiveScope(analysis, scope)
+                  const activeIds = new Set(approved.map(({ id }) => id))
+                  const checkedIds = current.checkedIds.filter((id) => !id.startsWith('client-deliverable:') || activeIds.has(id))
+                  return synchronizeBrief({ ...current, scope, checkedIds },
+                    clarificationSnapshot(analysis, current.decisionWeights, scope),
+                    { scopeChanged: true, previousScope: current.scope })
+                })}
+              />}
             />
           </div>
         )}

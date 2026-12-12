@@ -297,6 +297,71 @@
       "title": "RequirementKind",
       "type": "string"
     },
+    "RequirementRelationship": {
+      "additionalProperties": false,
+      "properties": {
+        "type": {
+          "enum": [
+            "requires",
+            "contradicts",
+            "missing_prerequisite"
+          ],
+          "title": "Type",
+          "type": "string"
+        },
+        "certainty": {
+          "enum": [
+            "supported",
+            "potential"
+          ],
+          "title": "Certainty",
+          "type": "string"
+        },
+        "source_requirement_id": {
+          "title": "Source Requirement Id",
+          "type": "string"
+        },
+        "target_requirement_id": {
+          "title": "Target Requirement Id",
+          "type": "string"
+        },
+        "source_evidence": {
+          "$ref": "#/$defs/Evidence"
+        },
+        "target_evidence": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Evidence"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "decision_id": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Decision Id"
+        }
+      },
+      "required": [
+        "type",
+        "certainty",
+        "source_requirement_id",
+        "target_requirement_id",
+        "source_evidence"
+      ],
+      "title": "RequirementRelationship",
+      "type": "object"
+    },
     "RequirementStatus": {
       "enum": [
         "Confirmed",
@@ -371,6 +436,14 @@
       ],
       "default": null,
       "title": "Analysis Token"
+    },
+    "relationships": {
+      "items": {
+        "$ref": "#/$defs/RequirementRelationship"
+      },
+      "maxItems": 24,
+      "title": "Relationships",
+      "type": "array"
     }
   },
   "required": [

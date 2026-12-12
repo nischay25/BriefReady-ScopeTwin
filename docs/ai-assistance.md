@@ -1,5 +1,36 @@
 # AI assistance
 
+## Round 3 Phase 4
+
+Codex traced an observed ScopeTwin evidence-reference failure, added the
+eligible evidence options and bounded correction attempt, and verified the fix
+with one mocked regression and one live synthetic follow-up.
+
+Codex added cross-comparison review warnings, startup and timeout feedback,
+and session recovery. Codex added browser regressions and ran one live
+synthetic journey from analysis through adaptive scope and version comparison.
+
+## Round 3 Phase 3
+
+Codex implemented local scope snapshots, deterministic comparison, scope
+expansion review and the dedicated workspace view. Codex added regression
+coverage and verified baseline capture and revision comparison with a
+synthetic live browser walkthrough.
+
+## Round 3 Phase 2
+
+Codex implemented Adaptive ScopeTwin, including the decision ledger, effective
+scope views, bounded follow-up request and brief merge protection. Codex also
+added signed API and browser regressions and ran separate live Gemini checks
+using synthetic requests. See the dated development log for results.
+
+## Round 3 Phase 1
+
+Codex audited the existing Codex and Freebuff baseline, implemented evidence-linked
+requirement relationships and dependency-aware question ranking, and added regression
+coverage and documentation. Tests use mocked responses for edge cases and separate live
+Gemini checks with synthetic project requests. See the dated development log for results.
+
 ## Publication snapshot
 
 Team Omni used Codex and Freebuff while developing BriefReady + ScopeTwin. This

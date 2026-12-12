@@ -10,7 +10,51 @@ The React registry renders bounded text data for forms, navigation, product list
 
 Verified options have server-assigned IDs derived from the decision, title, and workflow. Technical components can carry a category used by the [Scope Impact Analyzer](decision-tools.md). Older comparisons can still load with locally derived option IDs and uncategorized components.
 
-In the current tab, the app stores the comparison, assessment, and any user-attested clarification with its note and timestamp. The record remains attached to the comparison's source quotation and decision ID. Recording a clarification requires both a note or reference and explicit acknowledgement that the client clarified it. It does not change Evidence Lock or promote hypothetical deliverables. Clearing the session or replacing the analysis clears this record.
+## Round 3 adaptive clarification
+
+The browser stores client-attested decisions by decision ID with the original
+comparison, the selected option ID, a note, an attestation timestamp and
+explicitly approved deliverables. An A/B selection resolves the decision only
+after the note and explicit client confirmation are recorded. **Neither**
+rejects the alternatives and leaves the decision open. Revision and undo update
+the active projection and reopen questions where appropriate. A legacy saved
+clarification is restored with an empty list of separately approved deliverables.
+Clearing the session or replacing the analysis clears these records.
+
+The selected option updates previews, relative impact scores, the checklist
+and the question queue locally. Items the client did not explicitly approve are
+shown separately. The scope summary in Final Brief updates automatically when
+its generated sections can be safely replaced. Edited scope that conflicts with
+an update requires manual review and merge before copying.
+
+The generator receives eligible evidence options for each decision link. An
+Unclear requirement must use its own exact locked quote. A Missing requirement
+may reference a quote from the shared confirmed-evidence list. If Gemini cites
+a quote outside the selected link's options, the server allows one correction
+attempt within the same 55-second comparison budget. The semantic verification
+stage still runs on the corrected pair. Invalid decision links fail immediately.
+
+The same endpoint accepts optional `excluded_decision_ids` and
+`preferred_decision_id` for a follow-up. These filter the eligible decision
+links after the existing handoff signature is validated. Unknown IDs and an
+excluded preferred ID return 422. Leaving the fields out preserves the previous
+behavior. A follow-up with no eligible links abstains without calling Gemini.
+These fields do not authenticate a client decision or override any signed field.
+Attestation notes and approved deliverables remain in the browser.
+
+After recording an A/B decision, the browser can automatically request one
+follow-up for the highest-ranked eligible open decision. Its result can be
+opened separately. Failures leave applied scope in place, and undo or revision
+cancels an in-flight comparison. ScopeTwin checks each proposed option against
+client-attested selections for other decisions. It flags shared requirements,
+validated contradiction links, and differently worded responsibilities for
+the same named component. Recorded warnings also appear in Scope Impact and
+the synchronized brief. The client still makes the decision. These checks use
+existing analysis data and make no Gemini calls.
+
+During a slow response, ScopeTwin explains that the backend or provider may
+still be responding and lets the user stop waiting. Cancelling does not
+guarantee that an already submitted request will stop at the provider.
 
 ## Limits and verification
 

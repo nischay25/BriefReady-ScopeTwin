@@ -90,6 +90,7 @@ test.describe('browser workflow with mocked API responses', () => {
     expect(await page.locator('.source-text').textContent()).toBe(source)
     expect(await page.locator('blockquote').allTextContents()).toEqual([confirmedQuote, unclearQuote])
     await expect(page.getByText('Unsupported by evidence')).toBeVisible()
+    await expect(page.getByText(/No evidence-linked dependencies, conflicts, or missing prerequisites/)).toBeVisible()
     await expect(page.getByText(/Unverified candidate.*Registration dashboard/)).toBeVisible()
     await openSection(page, 'Overview')
     await expect(page.getByRole('heading', { name: 'Unresolved deliverables' })).toBeVisible()

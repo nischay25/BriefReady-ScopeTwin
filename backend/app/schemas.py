@@ -1,4 +1,5 @@
 from enum import Enum
+from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, Field
 
@@ -88,6 +89,16 @@ class Question(Contract):
     conditional_decision_ids: list[str] | None = None
 
 
+class RequirementRelationship(Contract):
+    type: Literal["requires", "contradicts", "missing_prerequisite"]
+    certainty: Literal["supported", "potential"]
+    source_requirement_id: str
+    target_requirement_id: str
+    source_evidence: Evidence
+    target_evidence: Evidence | None = None
+    decision_id: str | None = None
+
+
 class Brief(Contract):
     original_request: str
     requirements: list[Requirement]
@@ -96,3 +107,4 @@ class Brief(Contract):
     interpretations: list[Interpretation]
     questions: list[Question]
     analysis_token: str | None = None
+    relationships: list[RequirementRelationship] = Field(default_factory=list, max_length=24)

@@ -1,5 +1,6 @@
 import type { Brief } from './brief.generated'
-import type { ScopeState } from './scope'
+import { dependencyIndex, validatedRelationships } from './relationships'
+import { recordedDecisions, type ScopeState } from './scope'
 
 export const QUESTION_BUDGET = 5
 export const MAX_DECISION_WEIGHT = 10
@@ -19,31 +20,35 @@ export interface RankedQuestion {
   gain: number
   newlyCovered: string[]
   conditional: string[]
+  blockerBonus: number
+  blockedRequirements: string[]
 }
 
 const unique = (items: string[]) => [...new Set(items)]
 const canonical = (text: string) => text.trim().toLowerCase().replace(/\s+/g, ' ').replace(/[?.!]+$/, '')
 
 export function unresolvedDecisions(brief: Brief, scope?: ScopeState) {
-  const recorded = scope?.clarification
-  const resolved = recorded?.note.trim() && (recorded.choice === 'A' || recorded.choice === 'B')
-    ? scope?.result.comparison?.decision_id : undefined
+  const resolved = new Set(recordedDecisions(scope).filter((item) => item.choice !== 'neither')
+    .map((item) => item.comparison.decision_id))
   return brief.decisions.filter((decision) => {
     const resolution = canonical(decision.resolution ?? '')
-    return decision.id !== resolved && (!resolution || resolution === 'to be confirmed')
+    return !resolved.has(decision.id) && (!resolution || resolution === 'to be confirmed')
   })
 }
 
+function validOverride(override: unknown): override is number {
+  return typeof override === 'number' && Number.isFinite(override) && override >= 1 && override <= MAX_DECISION_WEIGHT
+}
+
 export function decisionWeight(defaultWeight: number, override?: number) {
-  // Per-decision overrides use the UI range. Preserve configured positive backend weights.
-  if (typeof override === 'number' && Number.isFinite(override) && override >= 1 && override <= MAX_DECISION_WEIGHT) {
-    return override
-  }
+  if (validOverride(override)) return override
   return Number.isFinite(defaultWeight) && defaultWeight > 0 ? defaultWeight : 1
 }
 
 export function rankQuestions(brief: Brief, overrides: DecisionWeights = {}, scope?: ScopeState, budget = QUESTION_BUDGET) {
   const decisions = unresolvedDecisions(brief, scope)
+  const dependencies = dependencyIndex(validatedRelationships(brief))
+  const decisionRequirements = new Set(brief.decisions.flatMap((decision) => decision.requirement_ids))
   const weights = new Map(decisions.map((decision) => [
     decision.id, decisionWeight(decision.weight, Object.hasOwn(overrides, decision.id) ? overrides[decision.id] : undefined),
   ]))
@@ -105,22 +110,37 @@ export function rankQuestions(brief: Brief, overrides: DecisionWeights = {}, sco
   }
 
   const uncovered = new Set(weights.keys())
+  const credited = new Set<string>()
   const ranking: RankedQuestion[] = []
   while (uncovered.size && ranking.length < budget) {
+    const openRequirements = new Set(decisions.filter((item) => uncovered.has(item.id)).flatMap((item) => item.requirement_ids))
     const choices = [...deduplicated.values()].map((candidate) => {
       const newlyCovered = candidate.direct.filter((id) => uncovered.has(id))
-      const gain = newlyCovered.reduce((sum, id) => sum + (weights.get(id) ?? 0), 0)
-      return { candidate, newlyCovered, gain }
+      const directRequirements = new Set(newlyCovered.flatMap((id) => decisionsById.get(id)?.requirement_ids ?? []))
+      const blocked = newlyCovered.flatMap((id) => {
+        const decision = decisionsById.get(id)!
+        if (Object.hasOwn(overrides, id) && validOverride(overrides[id])) return []
+        return decision.requirement_ids.flatMap(dependencies.downstream)
+      })
+      const blockedRequirements = unique(blocked).filter((id) =>
+        !directRequirements.has(id) && !credited.has(id) &&
+        (openRequirements.has(id) || !decisionRequirements.has(id))
+      ).sort()
+      const blockerBonus = Math.min(3, blockedRequirements.length)
+      const gain = newlyCovered.reduce((sum, id) => sum + (weights.get(id) ?? 0), blockerBonus)
+      return { candidate, newlyCovered, gain, blockerBonus, blockedRequirements }
     }).sort((a, b) => b.gain - a.gain || b.candidate.preference - a.candidate.preference ||
       (a.candidate.id < b.candidate.id ? -1 : a.candidate.id > b.candidate.id ? 1 : 0))
     const best = choices[0]
     if (!best || best.gain <= 0) break
-    const { candidate, newlyCovered, gain } = best
+    const { candidate, newlyCovered, gain, blockerBonus, blockedRequirements } = best
     ranking.push({
       id: candidate.id, prompt: contextualize(candidate), gain, newlyCovered,
       conditional: candidate.conditional.filter((id) => !candidate.direct.includes(id)),
+      blockerBonus, blockedRequirements,
     })
     newlyCovered.forEach((id) => uncovered.delete(id))
+    blockedRequirements.forEach((id) => credited.add(id))
   }
 
   return { ranking, decisions, remaining: uncovered.size }

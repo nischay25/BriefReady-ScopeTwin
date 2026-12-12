@@ -42,6 +42,11 @@ const icons: Record<WorkspaceSection, ReactNode> = {
       <path d="M5.5 16.5v-5M10 16.5V7M14.5 16.5v-8" />
     </svg>
   ),
+  'scope-changes': (
+    <svg {...iconProps}>
+      <path d="M3 6h13l-3-3M17 14H4l3 3M16 6l-3 3M4 14l3-3" />
+    </svg>
+  ),
   'questions-title': (
     <svg {...iconProps}>
       <circle cx="10" cy="10" r="7" />
@@ -62,6 +67,7 @@ const captions: Record<WorkspaceSection, string> = {
   review: 'Evidence and classification',
   'scope-twin': 'Workflows side by side',
   'scope-impact-title': 'Component comparison',
+  'scope-changes': 'Compare saved versions',
   'questions-title': 'Ranked by coverage',
   brief: 'Edit and export',
 }

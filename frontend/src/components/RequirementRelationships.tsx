@@ -1,0 +1,53 @@
+import type { Brief } from '../brief.generated'
+import { dependencyIndex, validatedRelationships } from '../relationships'
+
+export function RequirementRelationships({ brief }: { brief: Brief }) {
+  const links = validatedRelationships(brief)
+  const requirements = new Map(brief.requirements.map((item) => [item.id, item]))
+  const { cyclic } = dependencyIndex(links)
+  const hasExistingConflict = brief.requirements.some((item) => item.review_reason === 'contradiction')
+
+  return (
+    <section className="card panel-content relationship-panel" aria-labelledby="relationships-title">
+      <h3 id="relationships-title">Dependencies and conflicts</h3>
+      {cyclic.size > 0 && (
+        <p className="notice">Some requirements depend on each other. Ask the client which work can start first.</p>
+      )}
+      {links.length === 0 ? (
+        <p className="muted">{hasExistingConflict
+          ? 'No links between separate requirements were verified. See the conflicting wording in the requirement review above.'
+          : 'No evidence-linked dependencies, conflicts, or missing prerequisites were detected.'}</p>
+      ) : (
+        <ul className="relationship-list">
+          {links.map((link) => {
+            const source = requirements.get(link.source_requirement_id)!
+            const target = requirements.get(link.target_requirement_id)!
+            const conflict = link.type === 'contradicts'
+            const missing = link.type === 'missing_prerequisite'
+            const label = conflict
+              ? link.certainty === 'potential' ? 'Potential conflict' : 'Confirmed contradiction'
+              : missing ? 'Missing prerequisite' : 'Dependency'
+            const consequence = conflict
+              ? link.certainty === 'potential'
+                ? 'These instructions may apply under different conditions. Ask the client when each applies.'
+                : 'These instructions cannot both apply as written. Ask the client which takes precedence.'
+              : missing
+                ? 'The request describes the work but leaves out something needed to proceed.'
+                : 'Clarifying the prerequisite helps the team plan the dependent work.'
+            return (
+              <li key={`${link.type}:${source.id}:${target.id}`}>
+                <span className="tag" data-tone={conflict ? 'unclear' : missing ? 'missing' : undefined}>{label}</span>
+                <p><strong>{source.description}</strong> {conflict ? 'and' : 'requires'} <strong>{target.description}</strong></p>
+                <p className="muted">{consequence}</p>
+                <blockquote>{link.source_evidence.quote}</blockquote>
+                {link.target_evidence && link.target_evidence.quote !== link.source_evidence.quote && (
+                  <blockquote>{link.target_evidence.quote}</blockquote>
+                )}
+              </li>
+            )
+          })}
+        </ul>
+      )}
+    </section>
+  )
+}

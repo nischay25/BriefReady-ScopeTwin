@@ -11,7 +11,17 @@
 
 The backend derives IDs from validated content so reordering equivalent output preserves links. Deliverables link to verified requirement IDs, decisions link to their requirements, and questions link to decisions. The new requirement fields are optional in the shared schema so existing Phase 1 briefs still validate.
 
+### Requirement relationships
+
+An optional `relationships` array records `requires`, `missing_prerequisite`, and `contradicts` links. Dependency edges point from the dependent requirement to its prerequisite. A contradiction carries either `supported` or `potential` certainty. The existing verification call proposes links between assessed candidates. The server accepts up to 24, validates the final IDs and exact, owned quotations, and removes duplicates. A Missing target has no quote of its own. An unsupported relationship does not invalidate otherwise valid analysis.
+
+A supported contradiction keeps both sides open for client review and removes conflicting deliverables from the confirmed checklist. A potential conflict opens a clarification decision while preserving the initial classifications. Conflicts and missing prerequisites reference the associated open decision. Legacy briefs may omit the array. The ScopeTwin handoff still signs the original text, requirements and decisions using the existing signature format.
+
 ## Provider failures
+
+Adaptive follow-ups use the existing signed [ScopeTwin endpoint](scope-twin.md#round-3-adaptive-clarification).
+Client-confirmed scope is a browser-side projection. It does not modify what
+`POST /api/analyze` verified against the original request.
 
 Errors return `{"detail":{"code":"…","message":"…"}}`. Validation and provider errors omit the source, key, and raw model response.
 

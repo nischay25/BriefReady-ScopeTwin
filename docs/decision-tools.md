@@ -1,5 +1,8 @@
 # Scope impacts and question prioritization
 
+See [Scope Change Analyzer](scope-changes.md) for the Round 3 version ledger,
+technical inventory comparison, and criteria for reporting relative points.
+
 Both modules compute results in the browser from the shared Brief and ScopeTwin contracts. They make no additional provider requests. The analysis review, evidence quotations, confirmed deliverables, and editable draft retain their existing data.
 
 ## Scope Impact Analyzer
@@ -33,6 +36,7 @@ The UI displays the first five questions and lets users open the rest or copy th
 
 - The component comparison uses stated categories and normalized names. Synonyms can appear as separate entries, and omitted components carry no points. Older simulations may have uncategorized entries.
 - Question coverage is based on explicit links. The current backend does not infer conditional links from client prose.
+- Round 3 Phase 1 can propose evidence-linked prerequisite relationships in the existing verification call. The ranking engine follows validated prerequisite links, counts each eligible downstream requirement once, and adds up to three points per question. Points never count as decision coverage, duplicate paths earn no additional points, and links back into the same cycle receive no credit. Manual decision weights supersede the automatic boost for that decision. The Questions view explains the boost.
 - Live Gemini verification is deferred. Mock provider data stays in automated tests.
 
 ## Development verification

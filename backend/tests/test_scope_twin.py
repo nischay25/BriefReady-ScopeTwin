@@ -83,6 +83,57 @@ class FakeModel:
         )
 
 
+def test_follow_up_preserves_signed_context_and_limits_model_to_requested_decision(monkeypatch):
+    quote_a, quote_b = "Offer booking.", "Send booking reminders."
+    body = review_input(f"{quote_a} {quote_b}", quote_a)
+    body["requirements"].append({
+        **body["requirements"][0], "id": "req-2", "evidence": [{"quote": quote_b}],
+    })
+    body["decisions"].append({**body["decisions"][0], "id": "dec-2", "requirement_ids": ["req-2"]})
+    pair = ready(quote_b, option("Email", "send an email", "workflow"), option("SMS", "send a text", "confirmation"))
+    pair["comparison"].update(requirement_id="req-2", decision_id="dec-2", evidence_requirement_id="req-2")
+    class WrongEvidenceThenCorrected(FakeModel):
+        async def generate(self, instruction, payload, schema):
+            result = await super().generate(instruction, payload, schema)
+            if len(self.calls) == 1:
+                assert result.comparison is not None
+                result.comparison.evidence_requirement_id = "req-1"
+                result.comparison.evidence.quote = quote_a
+            return result
+
+    model = WrongEvidenceThenCorrected(pair)
+    monkeypatch.setattr(analyze_api, "get_model", lambda: model)
+    adaptive = TestClient(app, client=("adaptive-scope-tests", 50000))
+    request = signed(body)
+    response = adaptive.post("/api/scope-twin", json={
+        **request, "excluded_decision_ids": ["dec-1"], "preferred_decision_id": "dec-2",
+    })
+    assert response.status_code == 200
+    assert response.json()["comparison"]["decision_id"] == "dec-2"
+    assert [schema for _, _, schema in model.calls] == [ScopeTwinResult, ScopeTwinResult, PairReview]
+    for _, payload, _ in model.calls:
+        assert payload["eligible_links"] == [{
+            "decision_id": "dec-2", "requirement_id": "req-2",
+            "evidence_options": [{"evidence_requirement_id": "req-2", "evidence": {"quote": quote_b}}],
+        }]
+        assert len(payload["requirements"]) == 2
+    verified_pair = model.calls[-1][1]["comparison"]
+    assert verified_pair["evidence_requirement_id"] == "req-2"
+    assert verified_pair["evidence"]["quote"] == quote_b
+    model.calls.clear()
+    assert adaptive.post("/api/scope-twin", json={**request, "excluded_decision_ids": ["unknown"]}).status_code == 422
+    assert adaptive.post("/api/scope-twin", json={
+        **request, "excluded_decision_ids": ["dec-1", "dec-2"], "preferred_decision_id": "dec-2",
+    }).status_code == 422
+    assert adaptive.post("/api/scope-twin", json={
+        **request, "analysis_token": "x", "excluded_decision_ids": ["dec-1"],
+    }).status_code == 409
+    assert adaptive.post("/api/scope-twin", json={
+        **request, "excluded_decision_ids": ["dec-1", "dec-2"],
+    }).json()["comparison"] is None
+    assert not model.calls
+
+
 @pytest.mark.parametrize("quote,first,second", [
     ("Offer online ordering.", ("Order and pay", "pay before submission", "checkout"),
      ("Order and collect", "place an unpaid pickup order", "cart")),

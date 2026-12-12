@@ -1,5 +1,161 @@
 # Development log
 
+## Round 3 Phase 4 — Integration and recovery
+
+December 12, 2026 IST. ScopeTwin checks proposed and recorded alternatives
+against other client-attested decisions. It uses shared requirements,
+validated contradiction links and differing responsibilities for components
+with the same normalized name. The warnings appear in ScopeTwin, Scope Impact
+and the synchronized brief. They prompt client review and leave prior
+attestations, source evidence and signed analysis intact. The checks run
+locally with no provider calls.
+
+Analysis, comparison and health checks now give slow-start feedback. Users
+can stop waiting for model-backed requests. Plain gateway timeouts offer a
+retry path and leave draft and scope data intact. If stored analysis becomes
+unreadable, the browser can recover readable request text, draft and versions.
+Unreadable JSON is preserved until the user clears it or a new analysis
+succeeds. An invalid active comparison can fall back to a separately stored
+valid client decision.
+
+The backend was started safely on port 8000. The browser page and the health
+endpoint through Vite on port 5173 returned HTTP 200. This workspace now uses
+a persistent local signing secret in its Git-ignored environment file.
+Results signed with the old temporary secret require a fresh analysis before
+requesting a new comparison. Existing browser drafts, attestations and
+versions remain readable.
+
+The local live Edge journey used one synthetic venue booking request.
+`POST /api/analyze` returned HTTP 200 with four requirements and one decision.
+`POST /api/scope-twin` returned HTTP 200 and a ready pair with the exact quote
+attached to its owning requirement. Explicitly recording option A updated
+the preview, technical impact, deliverables, question queue and draft. The
+baseline and revised scope comparison survived refresh. The journey verified
+a desktop viewport and a 375px mobile viewport. The live analysis returned
+no validated relationship and had no second eligible decision. The mocked
+regressions exercise dependency-aware updates and follow-up behavior, and
+the earlier signed follow-up below verifies that endpoint with live Gemini.
+
+| Verification | Observed result |
+| --- | --- |
+| Full backend Pytest suite | 76 passed, 2 opt-in live tests skipped, 2 dependency deprecation warnings. |
+| Full frontend Edge coverage across two runs | Per-test output recorded 29 passes and 1 opt-in live skip. The first run passed 14 tests before a new assertion matched two alerts and the runner stalled. The remaining 16 tests ran after narrowing that assertion. The runner hung during shutdown and was stopped after it reported the last test result. |
+| Frontend lint and production build | Both passed. |
+| Live Gemini in Edge | One synthetic journey passed from signed analysis and evidence-linked comparison through clarification, adaptive scope and version comparison. |
+
+Warnings are heuristic. Distinct responsibilities can be compatible, while
+different wording can conceal a real conflict. Provider latency and
+deployment cold-start behavior remain outside local verification.
+
+## Round 3 Phase 4 — ScopeTwin evidence reliability
+
+A live diagnostic run returned schema-valid JSON and an exact source quote,
+but the quote belonged to a Confirmed requirement while the targeted Unclear
+requirement had its own locked evidence. That mismatch reproduced
+`invalid_model_output`. This diagnoses the observed failure. The earlier
+Phase 2 failure did not retain its raw provider response.
+
+ScopeTwin now supplies eligible evidence options with each decision link and
+checks exact membership before semantic verification. It allows one correction
+attempt for a mismatched locked quote, within a 55-second comparison budget.
+Invalid decision links still fail immediately. A shared confirmed-evidence
+list avoids repeating the same quotes for each missing requirement.
+
+Verification was limited to two cases at the user's request. The mocked
+signed follow-up regression passed without Gemini calls. The live follow-up
+used a pre-signed synthetic brief, returned HTTP 200 and produced two options
+with the exact locked evidence for the requested second decision. It did not
+run a separate Gemini analysis or initial comparison. One earlier Render
+health sample took 22.67 seconds, and the immediate second sample took 0.40
+seconds. This is consistent with a cold start but does not prove one.
+
+The integration work above follows this focused evidence verification.
+
+## Round 3 Phase 3 — Scope Change Analyzer
+
+December 12, 2026 IST. Added an immutable, bounded Session Storage version ledger
+and a dedicated Scope Changes view. Baseline capture is explicit. Subsequent
+successful analyses append or reuse a version, and users can save a clarified
+snapshot separately. The browser preserves the original baseline, filters bad
+stored entries and compares structured versions without model calls.
+
+- Deterministic matching uses stable IDs first, followed by mutually unique
+  normalized wording or evidence within a requirement type. Uncertain matches
+  stay visible with optional manual comparison pairing.
+- The technical diff reuses Scope Impact component indexing and category weights.
+  It shows changed responsibilities, affected deliverables, and existing
+  evidence-linked dependencies. Complexity points require comparable recorded
+  data on both sides. Warnings distinguish source-backed additions and client
+  approvals from pending work.
+- The initial build exposed overly narrow generated tuple types in the shared
+  component index. The index now accepts read-only arrays. One test fixture
+  accidentally mutated its source array and was corrected. A subsequent browser
+  run hit a one-off timeout in the existing relationship test during page load.
+- Backend suite returned 76 passed, 2 opt-in skipped and 2 existing warnings.
+  The final Edge Playwright suite returned 26 passed and 1 opt-in live test
+  skipped. Frontend lint and the production build passed.
+  A manual browser walkthrough used two live Gemini analyses, saved versions 1
+  and 2, displayed scope expansion and the missing complexity explanation, and
+  restored the baseline and revised selection on refresh.
+
+The Phase 4 reliability issues remain open. No push or deployment was performed.
+
+## Round 3 Phase 2 — Adaptive ScopeTwin
+
+December 12, 2026 IST. Phase 2 reuses the Phase 1 dependency-aware ranking,
+existing ScopeTwin preview registry and existing relative complexity weights.
+
+- The app stores a client-attested decision record next to the signed analysis.
+  It contains the comparison, option reference, note, timestamp and explicitly
+  approved deliverables. The effective scope derives selected previews, active
+  components, approved and pending deliverables, and open questions. Revision
+  and undo run the same update path. Checklist progress for unrelated items is
+  preserved, and active deliverable labels are deduplicated.
+- The signed ScopeTwin endpoint accepts an optional exclusion list and preferred
+  decision ID. The browser uses ranked eligible decisions for at most one
+  automatic follow-up per recorded A/B decision in the active analysis. It
+  retains the accepted pair and ignores stale responses after the relevant state
+  changes. Saved records and any available follow-up restore in the same tab.
+- The brief updates managed text when the old section is intact. Editing a
+  managed section or retaining a withdrawn scope label can require review and
+  merge before export. The application preserves manual content and can flag
+  known wording changes, while users remain responsible for reviewing paraphrases.
+- The first browser run found two ambiguous test locators across mounted views.
+  Assertions now target the correct regions. A health probe during backend
+  restart briefly returned 502, then both direct and proxied checks returned 200.
+
+| Verification | Actual result |
+| --- | --- |
+| Backend Pytest | 76 passed, 2 live opt-in tests skipped in the default run, 2 existing dependency warnings. |
+| Frontend Playwright in Edge | 22 passed, 1 opt-in live browser test skipped. Includes A/B revision, undo, reload, stale responses, and draft merge protection. |
+| Frontend lint and production build | Passed. |
+| Local Vite and FastAPI | Page and proxy health both returned HTTP 200. |
+| Live Gemini through Vite | Analysis returned 200 on both attempts. The first initial comparison returned 502 `invalid_model_output`. The retry returned 200 with two options, then the targeted follow-up returned 502 `invalid_model_output`. |
+
+The live provider did not complete the full adaptive sequence. The signed
+follow-up, invalid IDs, provider failure handling and stale-response protection
+are covered by regression tests. No push or deploy was performed.
+
+## Round 3 Phase 1 — Requirement Dependency and Contradiction Engine
+
+December 12, 2026 IST. Based on the [Phase 0 audit](round-3-phase-0-audit.md).
+
+- Extended the existing Gemini verification response with up to 24 typed relationship candidates. There is no additional provider call. The backend maps candidate indexes to locked requirement IDs, rejects missing or invalid endpoints and unowned evidence, canonicalizes symmetric contradictions, and collapses duplicate links. A missing prerequisite links to a genuine Missing item without inventing a quotation for it.
+- Supported contradictions move conflicting requirements to Unclear and remove conflicting deliverables from the confirmed checklist. Potential conflicts preserve the underlying classifications. Both create open, evidence-linked decisions. Neither resolves a conflict automatically. Missing prerequisites reuse the missing item's existing decision.
+- Added the **Dependencies and conflicts** panel under Requirements and explanations in Client Questions. The ranking algorithm traverses reverse prerequisite links with visited sets. It gives one point per distinct downstream requirement newly credited, up to three per question. Work in the same dependency cycle does not add points to another member of that cycle. Manual weights replace automatic boosts for the affected decisions. Downstream and conditional links never count as directly resolved.
+- Preserved tab-scoped workspace data, the original request verbatim and the existing ScopeTwin signature. The relationship list is optional for older analysis results. ScopeTwin accepts the bounded additional decisions from the enriched brief, and still verifies the same signed fields.
+- The first backend run reported 11 failures because adding API cases exhausted the rate limiter shared by test clients. Isolating the new regression suite's test peer corrected the interference without changing runtime rate limits.
+
+| Verification | Actual result |
+| --- | --- |
+| Backend defaults | 75 passed, 2 live tests skipped, 2 existing dependency deprecation warnings. |
+| Frontend Playwright in Edge | 18 passed, 1 opt-in live browser test skipped. Includes relationship display, cycles, deduplication, priority, legacy empty state and preserving the review after a failed API request. |
+| Frontend lint and production build | Both passed. |
+| Opt-in backend live Gemini tests | Live analysis and live ScopeTwin both passed. |
+| Updated local site through Vite | Page and proxied health HTTP 200. A live synthetic report brief returned HTTP 200 with four requirements, one decision and an evidence-linked missing prerequisite. Its quotes were checked against the original request and their owning requirements. |
+
+Relationship discovery remains a structured model judgment, so an authentic quotation does not prove the relationship and the model can miss or misread links. Contradiction, duplicate and cycle regressions are deterministic fixtures. No push or deployment was performed.
+
 ## Phase 9 — Scope Impact Analyzer refinement
 
 December 7, 2026

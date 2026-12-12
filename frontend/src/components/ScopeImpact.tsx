@@ -2,6 +2,7 @@ import type { CSSProperties } from 'react'
 import type { Decision } from '../brief.generated'
 import type { Comparison } from '../scope.generated'
 import { compareImpacts, impactCategories, scoreDrivers, type ImpactCategory } from '../impact'
+import type { RecordedDecision } from '../scope'
 
 const changeLabels = { common: 'Common', added: 'Added in B', removed: 'Removed from B' }
 
@@ -27,10 +28,11 @@ function ScoreCard({ letter, title, total, max }: {
   )
 }
 
-export function ScopeImpact({ comparison, decision, active }: {
+export function ScopeImpact({ comparison, decision, active, recorded }: {
   comparison: Comparison
   decision?: Decision
   active: boolean
+  recorded?: RecordedDecision
 }) {
   const { impacts, totals, delta } = compareImpacts(comparison)
   const max = Math.max(totals.a, totals.b, 1)
@@ -70,7 +72,9 @@ export function ScopeImpact({ comparison, decision, active }: {
       </div>
 
       <p className="impact-delta" role="status">
-        {delta === 0
+        {recorded && recorded.choice !== 'neither'
+          ? `Interpretation ${recorded.choice} is active. Its components are listed in Active technical scope below.`
+          : delta === 0
           ? `Both interpretations total ${totals.a} relative ${totals.a === 1 ? 'point' : 'points'}. ${equalReason}`
           : `Interpretation ${heavier} carries ${Math.abs(delta)} more relative ${Math.abs(delta) === 1 ? 'point' : 'points'} than interpretation ${heavier === 'B' ? 'A' : 'B'}.`}
       </p>
@@ -107,10 +111,10 @@ export function ScopeImpact({ comparison, decision, active }: {
             : `${heavierTitle} needs ${Math.abs(delta)} more relative ${Math.abs(delta) === 1 ? 'point' : 'points'} of technical work than ${lighterTitle} (${Math.max(totals.a, totals.b)} against ${Math.min(totals.a, totals.b)}). The difference comes from components only one reading lists; the rest of the build is shared.`}
         </p>
         <div className="impact-why-question">
-          <p className="impact-why-label">Ask before building either</p>
+          <p className="impact-why-label">{recorded && recorded.choice !== 'neither' ? 'Original clarification question' : 'Ask before building either'}</p>
           <p>
             {comparison.question}{' '}
-            <a href="#questions-title">See it in the ranked questions</a>
+            {(!recorded || recorded.choice === 'neither') && <a href="#questions-title">See it in the ranked questions</a>}
           </p>
         </div>
         {decision && (

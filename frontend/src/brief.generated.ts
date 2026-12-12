@@ -49,6 +49,15 @@ export type DecisionIds = string[];
 export type ConditionalDecisionIds = string[] | null;
 export type Questions = Question[];
 export type AnalysisToken = string | null;
+export type Type = "requires" | "contradicts" | "missing_prerequisite";
+export type Certainty = "supported" | "potential";
+export type SourceRequirementId = string;
+export type TargetRequirementId = string;
+export type DecisionId = string | null;
+/**
+ * @maxItems 24
+ */
+export type Relationships = RequirementRelationship[];
 
 export interface Brief {
   original_request: OriginalRequest;
@@ -58,6 +67,7 @@ export interface Brief {
   interpretations: Interpretations;
   questions: Questions;
   analysis_token?: AnalysisToken;
+  relationships?: Relationships;
 }
 export interface Requirement {
   id: Id;
@@ -103,4 +113,13 @@ export interface Question {
   prompt: Prompt;
   decision_ids: DecisionIds;
   conditional_decision_ids?: ConditionalDecisionIds;
+}
+export interface RequirementRelationship {
+  type: Type;
+  certainty: Certainty;
+  source_requirement_id: SourceRequirementId;
+  target_requirement_id: TargetRequirementId;
+  source_evidence: Evidence1;
+  target_evidence?: Evidence1 | null;
+  decision_id?: DecisionId;
 }

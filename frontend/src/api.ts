@@ -66,7 +66,7 @@ export async function postProjectJson(path: '/api/analyze' | '/api/scope-twin', 
     })
   } catch {
     if (signal.reason instanceof DOMException && signal.reason.name === 'TimeoutError') {
-      throw new Error('The analysis request timed out. Try again.')
+      throw new Error('The request timed out. If the backend was starting, wait for API connected, then retry.')
     }
     throw new Error('Could not reach the analysis API. Check that the backend is running and try again.')
   }
@@ -75,6 +75,12 @@ export async function postProjectJson(path: '/api/analyze' | '/api/scope-twin', 
   if (!response.ok) {
     const detail = isRecord(body) && isRecord(body.detail) ? body.detail : null
     const code = detail && typeof detail.code === 'string' ? detail.code : ''
+    if (path === '/api/scope-twin' && code === 'invalid_model_output') {
+      throw new Error('Gemini’s comparison did not pass the workflow or evidence checks. Retry the comparison.')
+    }
+    if (!code && [502, 503, 504].includes(response.status)) {
+      throw new Error('The backend is starting or could not respond in time. Wait for API connected, then retry.')
+    }
     throw new Error(Object.hasOwn(messages, code) ? messages[code] : 'The analysis API returned an error. Try again.')
   }
   return body

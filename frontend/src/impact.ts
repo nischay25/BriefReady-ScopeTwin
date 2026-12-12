@@ -1,4 +1,4 @@
-import type { Comparison, TechnicalComponent, TwinOption } from './scope.generated'
+import type { Comparison, TechnicalComponent } from './scope.generated'
 
 export const impactCategories = {
   frontend: { label: 'Frontend', weight: 2 },
@@ -54,7 +54,11 @@ export function scoreDrivers(impacts: ImpactRow[]): ScoreDriver[] {
   }).sort((a, b) => b.points - a.points || a.name.localeCompare(b.name))
 }
 
-function componentIndex(option: TwinOption, category: ImpactCategory) {
+function componentIndex(option: {
+  technical_components: readonly TechnicalComponent[]
+  hypothetical_features: readonly string[]
+  hypothetical_deliverables: readonly string[]
+}, category: ImpactCategory) {
   const entries = new Map<string, ComponentEntry>()
   const add = (name: string, responsibility: string, points: number) => {
     const key = normalize(name)
@@ -76,6 +80,27 @@ function componentIndex(option: TwinOption, category: ImpactCategory) {
     : category === 'deliverable' ? option.hypothetical_deliverables : []
   scopeItems.forEach((item) => add(item, '', 0))
   return entries
+}
+
+export function compareTechnicalInventories(baseline: TechnicalComponent[], revised: TechnicalComponent[]) {
+  let baselinePoints = 0
+  let revisedPoints = 0
+  const rows = (Object.keys(impactCategories) as ImpactCategory[]).flatMap((category) => {
+    const left = componentIndex({ technical_components: baseline, hypothetical_features: [], hypothetical_deliverables: [] }, category)
+    const right = componentIndex({ technical_components: revised, hypothetical_features: [], hypothetical_deliverables: [] }, category)
+    const keys = [...new Set([...left.keys(), ...right.keys()])].sort()
+    const responsibilities = (entry: ComponentEntry) => entry.responsibilities.map(normalize).sort().join('\n')
+    return keys.flatMap((key) => {
+      const before = left.get(key)
+      const after = right.get(key)
+      baselinePoints += before?.points ?? 0
+      revisedPoints += after?.points ?? 0
+      if (before && after && responsibilities(before) === responsibilities(after)) return []
+      return [{ key: `${category}:${key}`, category, before, after,
+        change: !before ? 'Added' as const : !after ? 'Removed' as const : 'Changed responsibilities' as const }]
+    })
+  })
+  return { rows, baselinePoints, revisedPoints }
 }
 
 export function compareImpacts(pair: Comparison) {

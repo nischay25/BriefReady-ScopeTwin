@@ -11,6 +11,7 @@ export function QuestionEngine({ brief, scope, weights, onWeight }: {
 }) {
   const { ranking, decisions } = rankQuestions(brief, weights, scope, brief.decisions.length)
   const descriptions = new Map(decisions.map((decision) => [decision.id, decision.description]))
+  const requirements = new Map(brief.requirements.map((item) => [item.id, item.description]))
   const copy = ranking.map(({ prompt }, index) => `${index + 1}. ${prompt}`).join('\n')
 
   function renderQuestion(item: RankedQuestion, index: number) {
@@ -28,6 +29,13 @@ export function QuestionEngine({ brief, scope, weights, onWeight }: {
           <ul className="resolves-list" aria-label="Resolves">
             {item.newlyCovered.map((id) => <li key={id}><span className="tag">Decision</span> {descriptions.get(id)}</li>)}
           </ul>
+          {item.blockerBonus > 0 && (
+            <p className="question-conditional">
+              Priority boost +{item.blockerBonus}. The answer may unblock {item.blockedRequirements.length}{' '}
+              {item.blockedRequirements.length === 1 ? 'requirement' : 'requirements'}.
+              {' '}{item.blockedRequirements.map((id) => requirements.get(id)).join(' · ')}
+            </p>
+          )}
           {!!item.conditional.length && (
             <p className="question-conditional">
               May also affect: {item.conditional.map((id) => descriptions.get(id)).join('; ')}. These decisions contribute no points.
@@ -45,7 +53,7 @@ export function QuestionEngine({ brief, scope, weights, onWeight }: {
           <p className="eyebrow">Minimum question engine</p>
           <h2 id="questions-title" tabIndex={-1}>Clarification questions</h2>
           <p className="page-lede">
-            Ranked by the total importance of the unresolved decisions each question newly covers.
+            Ranked by the importance of newly covered decisions and the work those decisions may unblock.
             The set stops when no question adds coverage.
           </p>
         </div>

@@ -2,11 +2,14 @@ import type { ReactNode } from 'react'
 import type { Brief, Requirement, RequirementStatus, ReviewReason } from '../brief.generated'
 import type { DecisionWeights } from '../questions'
 import type { ScopeState } from '../scope'
-import { confirmedDeliverables } from '../workspace'
+import type { ScopeVersion } from '../scope-versions'
+import type { effectiveScope } from '../effective-scope'
 import type { WorkspaceSection } from '../workspace-navigation'
 import { CopyButton } from './CopyButton'
 import { QuestionEngine } from './QuestionEngine'
+import { RequirementRelationships } from './RequirementRelationships'
 import { ScopeImpact } from './ScopeImpact'
+import { ScopeChanges } from './ScopeChanges'
 import { Textarea } from './ui/textarea'
 import { WorkspaceNav } from './WorkspaceNav'
 
@@ -67,23 +70,34 @@ interface ResultsProps {
   brief: Brief
   draft: string
   generatedDraft: string
+  effective: ReturnType<typeof effectiveScope>
   checkedIds: string[]
   requestChanged: boolean
   onToggle: (id: string, checked: boolean) => void
   onEdit: (draft: string) => void
   scopeTwin: ReactNode
   draftBusy: boolean
-  onSync: () => void
+  onSync: (reviewed?: boolean) => void
+  onReset: () => void
+  mergeRequired: boolean
+  reviewScope?: string
   scope?: ScopeState
   weights: DecisionWeights
+  scopeVersions: readonly ScopeVersion[]
+  scopeCurrentVersion?: number
+  scopeVersionNotice?: string
+  storageBlocked: boolean
+  onSaveScope: () => void
   onWeight: (id: string, weight: number | null) => void
 }
 
 export function Results({
   section, brief, draft, generatedDraft, checkedIds, requestChanged, onToggle, onEdit,
-  scopeTwin, scope, weights, onWeight, draftBusy, onSync,
+  scopeTwin, scope, weights, onWeight, draftBusy, onSync, onReset, effective, mergeRequired, reviewScope,
+  scopeVersions, scopeCurrentVersion, scopeVersionNotice, storageBlocked, onSaveScope,
 }: ResultsProps) {
-  const deliverables = confirmedDeliverables(brief)
+  const deliverables = [...effective.source.map((item) => ({ ...item, attested: false })),
+    ...effective.approved.map((item) => ({ ...item, attested: true }))]
   const unresolvedDeliverables = brief.requirements.filter(
     (item) => item.kind === 'deliverable' && item.status !== 'Confirmed',
   )
@@ -95,6 +109,7 @@ export function Results({
   const counts = Object.fromEntries(requirements.map(({ status, items }) => [status, items.length])) as
     Record<RequirementStatus, number>
   const comparison = scope?.result.comparison
+  const selected = effective.records.find((item) => item.comparison.decision_id === comparison?.decision_id)
   const checkedDeliverables = deliverables.filter(({ id }) => checkedIds.includes(id)).length
 
   return (
@@ -159,18 +174,24 @@ export function Results({
               <section className="card panel-content" aria-labelledby="open-decisions">
                 <div className="card-head">
                   <h3 id="open-decisions">Open decisions</h3>
-                  <span className="muted">{brief.decisions.length} to confirm</span>
+                  <span className="muted">{effective.open.length} to confirm</span>
                 </div>
-                {brief.decisions.length ? (
+                {effective.open.length ? (
                   <ul className="decision-list">
-                    {brief.decisions.slice(0, 4).map((decision) => (
+                    {effective.open.slice(0, 4).map((decision) => (
                       <li key={decision.id}>{decision.description}</li>
                     ))}
                   </ul>
                 ) : (
-                  <p className="empty-inline">No open decisions. The request is fully specified.</p>
+                  <p className="empty-inline">No open decisions in this review.</p>
                 )}
                 <a className="button secondary view-link" href="#questions-title">Review client questions</a>
+                {effective.accepted.length > 0 && (
+                  <div className="unresolved-deliverables">
+                    <h4>Client-confirmed decisions</h4>
+                    <ul>{effective.accepted.map(({ record, option }) => <li key={record.comparison.decision_id}>{option.title}</li>)}</ul>
+                  </div>
+                )}
               </section>
             </div>
 
@@ -181,7 +202,7 @@ export function Results({
               </div>
               {deliverables.length ? (
                 <ul className="checklist">
-                  {deliverables.map(({ id, description }) => (
+                  {deliverables.map(({ id, description, attested }) => (
                     <li key={id}>
                       <label className={checkedIds.includes(id) ? 'checked' : undefined}>
                         <input
@@ -190,11 +211,18 @@ export function Results({
                           onChange={(event) => onToggle(id, event.target.checked)}
                         />
                         <span>{description}</span>
+                        {attested && <small className="tag" aria-hidden="true">Client-confirmed</small>}
                       </label>
                     </li>
                   ))}
                 </ul>
               ) : <p className="empty-inline">No confirmed deliverables.</p>}
+              {effective.pending.length > 0 && (
+                <div className="unresolved-deliverables">
+                  <h4>Deliverables awaiting item approval</h4>
+                  <ul>{effective.pending.map((description) => <li key={description}>{description}</li>)}</ul>
+                </div>
+              )}
               {unresolvedDeliverables.length > 0 && (
                 <div className="unresolved-deliverables">
                   <h4>Unresolved deliverables</h4>
@@ -249,6 +277,7 @@ export function Results({
               ))}
             </section>
           </div>
+          <RequirementRelationships brief={brief} />
         </section>
 
         <div className="workspace-view" hidden={section !== 'scope-twin'}>{scopeTwin}</div>
@@ -259,6 +288,7 @@ export function Results({
               comparison={comparison}
               active={section === 'scope-impact-title'}
               decision={brief.decisions.find((item) => item.id === comparison.decision_id)}
+              recorded={selected}
             />
           ) : (
             <section className="card panel-content" aria-labelledby="scope-impact-title">
@@ -277,6 +307,30 @@ export function Results({
               </div>
             </section>
           )}
+          {effective.accepted.length > 0 && (
+            <section className="card panel-content adaptive-impact" aria-labelledby="accepted-impact">
+              <h3 id="accepted-impact">Active technical scope</h3>
+              {effective.conflicts.length > 0 && <aside className="notice" aria-label="Possible scope conflicts">
+                <strong>Review possible conflicts with the client</strong>
+                <ul className="decision-list">{effective.conflicts.map(({ key, message }) => <li key={key}>{message}</li>)}</ul>
+              </aside>}
+              {effective.accepted.map(({ record, option, points }) => (
+                <div className="unresolved-deliverables" key={record.comparison.decision_id}>
+                  <h4>{option.title}</h4>
+                  <p>{points} relative {points === 1 ? 'point' : 'points'} for this decision.</p>
+                  <p className="muted">Linked decision: {brief.decisions.find((item) => item.id === record.comparison.decision_id)?.description}</p>
+                  <ul>{option.technical_components.map(({ name, responsibility }, index) => (
+                    <li key={index}><strong>{name}</strong> · {responsibility}</li>
+                  ))}</ul>
+                </div>
+              ))}
+            </section>
+          )}
+        </div>
+
+        <div className="workspace-view" hidden={section !== 'scope-changes'}>
+          <ScopeChanges versions={scopeVersions} currentVersion={scopeCurrentVersion} notice={scopeVersionNotice} storageBlocked={storageBlocked}
+            saveDisabled={draftBusy} onSave={onSaveScope} />
         </div>
 
         <div className="workspace-view" hidden={section !== 'questions-title'}>
@@ -310,23 +364,32 @@ export function Results({
             <aside className="card panel-content brief-actions" aria-label="Brief actions">
               <h3>Export and share</h3>
               <p className="muted">
-                Copy the current draft exactly as written. Edited drafts are labelled so reviewers
-                can check additions against the source.
+                Copy the current draft with its latest reviewed scope. Manual edits are identified in the export.
               </p>
               <div className="action-stack">
-                <CopyButton label="Copy brief" text={draftForCopy} disabled={!draft.trim()} primary />
-                <button className="button secondary" type="button" disabled={draftBusy} onClick={onSync}>
+                <CopyButton label="Copy brief" text={draftForCopy} disabled={!draft.trim() || mergeRequired} primary />
+                <button className="button secondary" type="button" disabled={draftBusy || mergeRequired} onClick={() => onSync()}>
                   Update brief from review
                 </button>
                 <button
                   className="button secondary"
                   type="button"
-                  disabled={!edited || draftBusy}
-                  onClick={() => onEdit(generatedDraft)}
+                  disabled={(!edited && !mergeRequired) || draftBusy}
+                  onClick={onReset}
                 >
                   Reset draft
                 </button>
               </div>
+              {mergeRequired && (
+                <div className="notice" role="status">
+                  <strong>Review and merge scope changes</strong>
+                  <p>Keep your notes in the editor. Remove outdated scope wording before applying the latest generated summary.</p>
+                  <pre className="source-text">{reviewScope}</pre>
+                  <button className="button secondary" type="button" disabled={draftBusy} onClick={() => onSync(true)}>
+                    I reviewed my draft · Merge latest scope
+                  </button>
+                </div>
+              )}
               <div className="brief-note">
                 <p className="eyebrow">Included sections</p>
                 <ul>

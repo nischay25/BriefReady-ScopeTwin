@@ -3,6 +3,7 @@ export const workspaceLinks = [
   ['review', 'Requirements'],
   ['scope-twin', 'ScopeTwin'],
   ['scope-impact-title', 'Scope Impact'],
+  ['scope-changes', 'Scope Changes'],
   ['questions-title', 'Client Questions'],
   ['brief', 'Final Brief'],
 ] as const

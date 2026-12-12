@@ -1,17 +1,24 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react'
 import type { Brief } from '../brief.generated'
+import { scopeConflicts } from '../scope-conflicts'
+import { useSlowOperation } from '../use-slow-operation'
+import { nextScopeDecision } from '../effective-scope'
+import type { DecisionWeights } from '../questions'
 import type { TwinOption } from '../scope.generated'
-import { choices, requestScope, type Choice, type ScopeState } from '../scope'
+import { choices, optionId, recordedDecisions, replaceDecision, requestScope, selectedOption,
+  type Choice, type RecordedDecision, type ScopeState } from '../scope'
 import { Preview } from './Preview'
 import { Textarea } from './ui/textarea'
 
-function Option({ option, letter }: { option: TwinOption; letter: 'A' | 'B' }) {
+function Option({ option, letter, recorded }: { option: TwinOption; letter: 'A' | 'B'; recorded?: RecordedDecision }) {
+  const selected = recorded?.choice === letter
+  const rejected = !!recorded && !selected
   return (
-    <article className="card twin-option">
+    <article className="card twin-option" data-outcome={selected ? 'selected' : rejected ? 'rejected' : 'open'}>
       <header className="twin-option-head">
         <span className="twin-badge" aria-hidden="true">{letter}</span>
         <div>
-          <p className="eyebrow">Hypothetical interpretation</p>
+          <p className="eyebrow">{selected ? 'Client-selected workflow' : rejected ? 'Rejected alternative' : 'Hypothetical interpretation'}</p>
           <h3>{option.title}</h3>
         </div>
       </header>
@@ -46,7 +53,8 @@ function Option({ option, letter }: { option: TwinOption; letter: 'A' | 'B' }) {
         </div>
       </details>
 
-      <p className="hypothetical-note">Hypothetical only — this is not confirmed client scope.</p>
+      <p className="hypothetical-note">{selected ? 'Only explicitly approved deliverables enter the checklist.'
+        : rejected ? 'Excluded from active scope.' : 'Hypothetical only — this is not confirmed client scope.'}</p>
     </article>
   )
 }
@@ -67,26 +75,47 @@ function TwinSkeleton() {
   )
 }
 
-function ClientDecision({ state, onChange }: { state: ScopeState; onChange: (state: ScopeState) => void }) {
-  const recorded = state.clarification
+function ClientDecision({ state, recorded, onChoose, onRecord, onUndo }: {
+  state: ScopeState
+  recorded?: RecordedDecision
+  onChoose: (choice: Choice) => void
+  onRecord: (record: RecordedDecision) => void
+  onUndo: () => void
+}) {
   const [note, setNote] = useState('')
   const [confirmed, setConfirmed] = useState(false)
+  const [approvals, setApprovals] = useState<string[]>([])
+  const [editing, setEditing] = useState(false)
+  const submitted = useRef<string | null>(null)
+  const comparison = state.result.comparison!
+  const proposed = state.choice === 'A' || state.choice === 'B'
+    ? [...new Set(comparison.options[state.choice === 'A' ? 0 : 1].hypothetical_deliverables)] : []
 
   function choose(choice: Choice) {
-    onChange({ ...state, choice })
+    onChoose(choice)
     setNote('')
     setConfirmed(false)
+    setApprovals([])
   }
 
   function record(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
     if (!confirmed || !note.trim() || !state.choice || state.choice === 'clarify') return
-    onChange({
-      ...state,
-      clarification: { choice: state.choice, note: note.trim(), recordedAt: new Date().toISOString() },
+    if (recorded && !editing) return
+    const choice = state.choice
+    const approvedDeliverables = approvals.filter((item) => proposed.includes(item))
+    const submission = JSON.stringify([choice, note.trim(), [...approvedDeliverables].sort()])
+    if (submitted.current === submission) return
+    submitted.current = submission
+    onRecord({
+      comparison, choice, note: note.trim(), recordedAt: new Date().toISOString(),
+      optionId: choice === 'neither' ? undefined : optionId(comparison, choice),
+      approvedDeliverables,
     })
     setNote('')
     setConfirmed(false)
+    setApprovals([])
+    setEditing(false)
   }
 
   return (
@@ -97,7 +126,7 @@ function ClientDecision({ state, onChange }: { state: ScopeState; onChange: (sta
           <h3>Record the client’s decision</h3>
         </div>
       </div>
-      <fieldset>
+      {(!recorded || editing) && <><fieldset>
         <legend className="field-label">Your assessment</legend>
         <div className="twin-choices">{(Object.keys(choices) as Choice[]).map((choice) => (
           <label className="twin-choice" key={choice}>
@@ -120,41 +149,100 @@ function ClientDecision({ state, onChange }: { state: ScopeState; onChange: (sta
             <input type="checkbox" checked={confirmed} onChange={(event) => setConfirmed(event.target.checked)} />
             The client explicitly clarified this decision.
           </label>
+          {proposed.length > 0 && (
+            <fieldset className="deliverable-approvals">
+              <legend>Deliverables explicitly approved by the client</legend>
+              {proposed.map((item) => (
+                <label className="twin-choice" key={item}>
+                  <input type="checkbox" checked={approvals.includes(item)} onChange={(event) => {
+                    const checked = event.target.checked
+                    setApprovals((current) => checked ? [...new Set([...current, item])] : current.filter((name) => name !== item))
+                  }} />
+                  {item}
+                </label>
+              ))}
+            </fieldset>
+          )}
           <button className="button secondary" disabled={!confirmed || !note.trim()} type="submit">
             Record client clarification
           </button>
         </>
-      )}
+      )}</>}
       {recorded && (
         <div className="notice recorded-notice" role="status">
           <strong>Client clarification recorded</strong>
           <p>{choices[recorded.choice]}</p>
           <p className="twin-note">{recorded.note}</p>
           <time dateTime={recorded.recordedAt}>{new Date(recorded.recordedAt).toLocaleString()}</time>
-          <p>This record is linked to the decision and source above. Evidence review and the checklist are unchanged.</p>
+          <p>This record is linked to the decision and source above. Unchecked deliverables stay outside the active checklist.</p>
+          <div className="action-stack">
+            <button className="button secondary" type="button" onClick={() => {
+              if (editing) {
+                setEditing(false)
+                setConfirmed(false)
+                return
+              }
+              onChoose(recorded.choice)
+              submitted.current = null
+              setNote(recorded.note)
+              setApprovals(recorded.approvedDeliverables)
+              setConfirmed(false)
+              setEditing(true)
+            }}>{editing ? 'Cancel revision' : 'Revise clarification'}</button>
+            <button className="button secondary" type="button" onClick={() => {
+              setNote('')
+              submitted.current = null
+              setApprovals([])
+              setConfirmed(false)
+              setEditing(false)
+              onUndo()
+            }}>Undo clarification</button>
+          </div>
         </div>
       )}
     </form>
   )
 }
 
-export function ScopeTwin({ brief, state, onChange }: {
-  brief: Brief; state?: ScopeState; onChange: (state: ScopeState) => void
+export function ScopeTwin({ brief, state, weights, onChange }: {
+  brief: Brief; state?: ScopeState; weights: DecisionWeights
+  onChange: (update: (scope?: ScopeState) => ScopeState, scopeChanged?: boolean) => void
 }) {
   const [loading, setLoading] = useState(false)
+  const slow = useSlowOperation(loading)
   const [error, setError] = useState('')
   const controller = useRef<AbortController | null>(null)
   useEffect(() => () => controller.current?.abort(), [brief])
 
-  async function compare() {
+  function cancelComparison() {
+    controller.current?.abort()
+    controller.current = null
+    setLoading(false)
+    setError('')
+  }
+
+  async function compare(followUp?: ScopeState) {
     if (controller.current && !controller.current.signal.aborted) return
+    const preferred = followUp ? nextScopeDecision(brief, followUp, weights) : undefined
+    if (followUp && !preferred) return
     const active = new AbortController()
     controller.current = active
     setLoading(true)
     setError('')
     try {
-      const result = await requestScope(brief, AbortSignal.any([active.signal, AbortSignal.timeout(65_000)]))
-      if (!active.signal.aborted) onChange({ result })
+      const result = await requestScope(brief, AbortSignal.any([active.signal, AbortSignal.timeout(65_000)]),
+        followUp && preferred ? {
+          preferred_decision_id: preferred,
+          excluded_decision_ids: recordedDecisions(followUp).filter((item) => item.choice !== 'neither')
+            .map((item) => item.comparison.decision_id),
+        } : undefined)
+      if (!active.signal.aborted) {
+        if (followUp && !result.comparison) {
+          setError('No meaningful follow-up simulation was available. Your recorded choices are still applied.')
+        } else {
+          onChange((current) => followUp && current ? { ...current, nextResult: result } : { result })
+        }
+      }
     } catch (failure) {
       if (!active.signal.aborted) setError(failure instanceof Error ? failure.message : 'ScopeTwin could not compare workflows.')
     } finally {
@@ -166,6 +254,31 @@ export function ScopeTwin({ brief, state, onChange }: {
   }
 
   const pair = state?.result.comparison
+  const records = recordedDecisions(state)
+  const recorded = records.find((item) => item.comparison.decision_id === pair?.decision_id)
+  const conflicts = scopeConflicts(brief, records)
+  const optionWarnings = pair && !recorded ? pair.options.flatMap((option, index) =>
+    scopeConflicts(brief, records, { comparison: pair, option }).map((warning) => ({
+      key: `${index}:${warning.key}`, message: `Option ${index === 0 ? 'A' : 'B'} · ${warning.message}`,
+    }))) : []
+  const pendingFollowUp = state?.nextResult
+  const canFollowUp = !!(state && records.some((item) => item.choice !== 'neither') &&
+    nextScopeDecision(brief, state, weights))
+
+  function recordClarification(record: RecordedDecision) {
+    if (!state || !pair) return
+    if (recorded?.choice === record.choice && recorded.note === record.note &&
+        recorded.approvedDeliverables.length === record.approvedDeliverables.length &&
+        record.approvedDeliverables.every((item) => recorded.approvedDeliverables.includes(item))) return
+    cancelComparison()
+    const id = pair.decision_id
+    const next = replaceDecision(state, id, record)
+    const send = record.choice !== 'neither' && !state.attemptedFollowUps?.includes(id) &&
+      !!nextScopeDecision(brief, next, weights)
+    if (send) next.attemptedFollowUps = [...(state.attemptedFollowUps ?? []), id]
+    onChange(() => next, true)
+    if (send) void compare(next)
+  }
   const linkedDecision = pair ? brief.decisions.find((decision) => decision.id === pair.decision_id) : undefined
   return (
     <section className="scope-twin" aria-labelledby="scope-twin">
@@ -176,7 +289,7 @@ export function ScopeTwin({ brief, state, onChange }: {
           <p className="page-lede">
             Two plausible readings of one ambiguous decision, simulated side by side. Each
             interpretation declares its assumptions and shows the workflow it would create.
-            Nothing here is a client requirement.
+            A workflow enters active scope only after you record the client’s decision.
           </p>
         </div>
         {!state && (
@@ -185,6 +298,36 @@ export function ScopeTwin({ brief, state, onChange }: {
           </button>
         )}
       </header>
+      {(conflicts.length > 0 || optionWarnings.length > 0) && (
+        <aside className="notice" aria-label="Possible scope conflicts">
+          <strong>Possible scope conflicts · review with the client</strong>
+          <p>Check whether these choices can coexist before committing to the affected work.</p>
+          <ul className="decision-list">{[...conflicts, ...optionWarnings].map((warning) =>
+            <li key={warning.key}>{warning.message}</li>)}</ul>
+        </aside>
+      )}
+      {pendingFollowUp?.comparison && (
+        <div className="notice" role="status">
+          <p>Comparison ready for the next open decision. Your accepted outcomes are saved.</p>
+          <button className="button secondary" type="button" onClick={() => onChange((current) => ({
+            ...(current ?? state!), result: pendingFollowUp, nextResult: undefined, choice: undefined, clarification: undefined,
+          }))}>Review next comparison</button>
+        </div>
+      )}
+      {records.some((item) => item.comparison.decision_id !== pair?.decision_id) && (
+        <div className="twin-actions">
+          {records.filter((item) => item.comparison.decision_id !== pair?.decision_id).map((item) => (
+            <button key={item.comparison.decision_id} className="button secondary" type="button" onClick={() =>
+              onChange((current) => ({
+                ...(current ?? state!), result: { status: 'ready', comparison: item.comparison }, choice: item.choice,
+                nextResult: current?.nextResult ?? (current?.result.comparison &&
+                  !records.some((entry) => entry.comparison.decision_id === current.result.comparison?.decision_id)
+                  ? current.result : undefined),
+              }))
+            }>Review recorded decision · {selectedOption(item)?.title ?? item.comparison.question}</button>
+          ))}
+        </div>
+      )}
 
       {loading && (
         <div className="twin-loading">
@@ -193,9 +336,11 @@ export function ScopeTwin({ brief, state, onChange }: {
             <div>
               <p className="loading-title">Building two workflow simulations…</p>
               <p className="muted loading-note">Checking possible interpretations against the locked evidence, then verifying that each option preserves the confirmed scope.</p>
+              {slow && <p className="muted loading-note">The backend may be waking up, or Gemini may be taking longer than usual. You can stop waiting and retry.</p>}
             </div>
           </div>
-          <TwinSkeleton />
+          {!state && <TwinSkeleton />}
+          <button className="button secondary" type="button" onClick={cancelComparison}>Cancel comparison</button>
         </div>
       )}
 
@@ -204,9 +349,14 @@ export function ScopeTwin({ brief, state, onChange }: {
           <div>
             <strong>ScopeTwin could not compare these workflows</strong>
             <p>{error}</p>
-            <p className="muted">Your analysis is unchanged. Retry when the API is available.</p>
+            <p className="muted">Your analysis and recorded decisions are preserved.</p>
           </div>
         </div>
+      )}
+      {state && canFollowUp && !pendingFollowUp && !loading && (
+        <button className="button secondary" type="button" onClick={() => void compare(state)}>
+          {error ? 'Retry follow-up comparison' : 'Compare next open decision'}
+        </button>
       )}
 
       {!state && !loading && (
@@ -253,15 +403,22 @@ export function ScopeTwin({ brief, state, onChange }: {
           </div>
 
           <div className="twin-grid">
-            <Option letter="A" option={pair.options[0]} />
-            <Option letter="B" option={pair.options[1]} />
+            <Option letter="A" option={pair.options[0]} recorded={recorded} />
+            <Option letter="B" option={pair.options[1]} recorded={recorded} />
           </div>
 
           <div className="twin-actions">
             <a href="#scope-impact-title" className="button secondary">Compare scope impact</a>
           </div>
 
-          <ClientDecision state={state} onChange={onChange} />
+          <ClientDecision key={pair.decision_id} state={state} recorded={recorded}
+            onChoose={(choice) => onChange((current) => ({ ...(current ?? state), choice }))}
+            onRecord={recordClarification}
+            onUndo={() => {
+              cancelComparison()
+              onChange((current) => ({ ...replaceDecision(current ?? state, pair.decision_id), choice: undefined }), true)
+            }}
+          />
         </>
       )}
     </section>
