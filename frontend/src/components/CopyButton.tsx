@@ -1,8 +1,10 @@
 import { useEffect, useRef, useState } from 'react'
+import { useLanguage } from '../language-context'
 
 export function CopyButton({ label, text, disabled, primary }: {
   label: string; text: string; disabled?: boolean; primary?: boolean
 }) {
+  const { t } = useLanguage()
   const [result, setResult] = useState<{ text: string; status: 'copied' | 'error' } | null>(null)
   const timer = useRef<number | undefined>(undefined)
   const status = result?.text === text ? result.status : 'idle'
@@ -32,7 +34,7 @@ export function CopyButton({ label, text, disabled, primary }: {
         {label}
       </button>
       <span className="copy-feedback" role="status" data-status={status}>
-        {status === 'copied' ? 'Copied to clipboard.' : status === 'error' ? 'Clipboard unavailable — select and copy manually.' : ''}
+        {status === 'copied' ? t('Copied to clipboard.') : status === 'error' ? t('Clipboard unavailable — select and copy manually.') : ''}
       </span>
     </div>
   )

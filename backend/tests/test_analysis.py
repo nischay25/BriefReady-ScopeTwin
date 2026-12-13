@@ -66,6 +66,46 @@ def test_complete_project_and_stable_link_ids(monkeypatch):
     assert repeated.json()["deliverables"] == brief["deliverables"]
 
 
+@pytest.mark.parametrize(("language", "preference", "quote", "display_language"), [
+    ("hi", "auto", "बुकिंग के लिए PDF चाहिए।", "Hindi"),
+    ("te", "te", "బుకింగ్ కోసం PDF కావాలి.", "Telugu"),
+    ("ta", "ta", "முன்பதிவுக்கு PDF வேண்டும்.", "Tamil"),
+])
+def test_multilingual_analysis_preserves_unicode_and_binds_language(monkeypatch, language, preference, quote, display_language):
+    source = "  " + quote + "\r\nUse CSV only.  "
+    model = MockModel([candidate("deliverable", quote, quote)], [(0, "supported")])
+    monkeypatch.setattr(analyze_api, "get_model", lambda: model)
+    locale_client = TestClient(app, client=(f"locale-test-{language}", 50000))
+    response = locale_client.post("/api/analyze", json={"original_request": source, "output_language": preference})
+    assert response.status_code == 200
+    brief = response.json()
+    assert (brief["original_request"], brief["output_language"]) == (source, language)
+    assert brief["requirements"][0]["evidence"] == [{"quote": quote}]
+    assert display_language in model.calls[0][0]
+    payload = {key: brief[key] for key in ("original_request", "analysis_token", "requirements", "decisions", "output_language")}
+    assert locale_client.post("/api/scope-twin", json=payload).status_code == 200
+    assert locale_client.post("/api/scope-twin", json={**payload, "output_language": "en"}).status_code == 409
+
+
+def test_cross_language_clarification_preserves_quotes_and_rejects_translated_evidence(monkeypatch):
+    quote = "ఆమోదం ఎలా ఇవ్వాలో నిర్ణయించాలి."
+    model = MockModel([
+        candidate("feature", "Approval workflow", quote, status="Unclear"),
+        candidate("constraint", "Approval process", "Decide how to approve."),
+    ], [(0, "ambiguous")])
+    monkeypatch.setattr(analyze_api, "get_model", lambda: model)
+    response = TestClient(app, client=("cross-language-test", 50000)).post(
+        "/api/analyze", json={"original_request": quote},
+    )
+    assert response.status_code == 200
+    brief = response.json()
+    assert brief["source_language"] == "te" and brief["output_language"] == "en"
+    assert brief["requirements"][0]["evidence"] == [{"quote": quote}]
+    assert brief["requirements"][1]["evidence"] == []
+    assert quote in brief["questions"][0]["source_prompt"]
+    assert len(model.calls) == 2
+
+
 def test_vague_and_incomplete_requests_only_check_off_confirmed_deliverables(monkeypatch):
     source = "Deliver a dashboard. Include a nice report."
     response, _ = analyze(monkeypatch, source, [
@@ -327,3 +367,27 @@ def test_live_gemini_analysis():
     assert brief["original_request"] == source
     assert brief["deliverables"]
     assert all(quote["quote"] in source for item in brief["requirements"] for quote in item["evidence"])
+
+
+def test_translate_request_binds_target_language(monkeypatch):
+    calls = []
+
+    class Model:
+        async def generate(self, instruction, payload, schema):
+            calls.append(instruction)
+            return schema(text=f"{payload['text']} [हिन्दी]")
+
+    monkeypatch.setattr(analyze_api, "get_model", lambda: Model())
+    translate_client = TestClient(app, client=("translate-test", 50000))
+    response = translate_client.post(
+        "/api/translate", json={"text": "Deliver a venue guide.", "target_language": "hi"},
+    )
+    assert response.status_code == 200
+    assert response.json() == {"text": "Deliver a venue guide. [हिन्दी]"}
+    assert "Hindi" in calls[0]
+    assert translate_client.post(
+        "/api/translate", json={"text": "Deliver a venue guide.", "target_language": "auto"},
+    ).status_code == 422
+    assert translate_client.post(
+        "/api/translate", json={"text": "   ", "target_language": "hi"},
+    ).status_code == 422

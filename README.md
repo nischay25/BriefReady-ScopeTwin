@@ -1,5 +1,18 @@
 # BriefReady + ScopeTwin
 
+## Language preferences
+
+Open **Language** in the header to switch the whole interface and analysis to
+English, Hindi, Telugu, or Tamil. One setting controls both labels and analysis.
+Changing the language translates the request text and, if a brief is open,
+analyzes it again in the new language. An edited draft and recorded decisions
+are replaced by the new analysis; saved scope versions stay. When you click
+**Analyze request** with Hindi, Telugu, or Tamil selected, the app translates the
+request first and then analyzes it. The choice is stored in this browser.
+Evidence uses the wording that was analyzed, and technical component names stay
+canonical. ScopeTwin uses the language from the signed analysis. The API still
+accepts `auto` to detect the source language.
+
 Team Omni · CodeAstra India 2026 Round 2 · December 7, 2026 at 11:59 PM IST
 
 BriefReady turns ambiguous client requests into evidence-backed draft briefs. The frontend supports request intake, evidence review, confirmed deliverables, clarification questions, and draft editing. For consequential ambiguities, ScopeTwin compares hypothetical workflows, the Scope Impact Analyzer compares technical components, and the Minimum Question Engine prioritizes open decisions.

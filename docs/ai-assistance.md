@@ -1,5 +1,9 @@
 # AI assistance
 
+Codex implemented multilingual preferences, signed output-language handoff,
+Unicode evidence regressions, and a source-language clarification prompt.
+Browser mock fixtures and short live synthetic requests were used separately.
+
 Codex adapted the parallel ZIP's relationship exploration and revision-review
 ideas for the workspace's existing analysis, question ranking, and version
 history. Codex added browser regression coverage for both flows.

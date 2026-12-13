@@ -48,6 +48,81 @@ test.describe('browser workflow with mocked API responses', () => {
     await page.goto('/')
   })
 
+  test('switches language, translates the request, and refreshes the analysis', async ({ page }) => {
+    let analyses = 0
+    await page.route('**/api/translate', (route) => {
+      const text: string = route.request().postDataJSON().text
+      return route.fulfill({ json: { text: text.startsWith('అనువాదం:') ? text : `అనువాదం: ${text}` } })
+    })
+    await page.route('**/api/analyze', (route) => {
+      analyses++
+      const posted = route.request().postDataJSON()
+      return route.fulfill({ json: { ...fixture(posted.original_request), output_language: posted.output_language ?? 'en' } })
+    })
+    await page.getByRole('textbox', { name: 'Client request' }).fill(fixtureRequest)
+    await page.getByRole('button', { name: 'Analyze request' }).click()
+    await openSection(page, 'Final Brief')
+    await page.getByLabel('Editable draft').fill('Keep my manually edited brief.')
+    await page.locator('.language-settings summary').click()
+    await page.getByLabel('Language').selectOption('te')
+    await expect(page.locator('html')).toHaveAttribute('lang', 'te')
+    await expect(page.locator('.nav-title').first()).toHaveText('అవలోకనం')
+    await expect.poll(() => analyses).toBe(2)
+    await page.locator('.header-link').click()
+    await expect(page.locator('#client-request')).toHaveValue(`అనువాదం: ${fixtureRequest}`)
+    await page.locator('.language-settings').evaluate((element) => { (element as HTMLDetailsElement).open = true })
+    await expect(page.locator('.language-settings select')).toHaveValue('te')
+    await page.setViewportSize({ width: 375, height: 812 })
+    await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(375)
+    expect(analyses).toBe(2)
+  })
+
+  test('updates a saved brief to the saved language on load', async ({ page }) => {
+    let analyses = 0
+    await page.route('**/api/translate', (route) => {
+      const text: string = route.request().postDataJSON().text
+      return route.fulfill({ json: { text: text.startsWith('అనువాదం:') ? text : `అనువాదం: ${text}` } })
+    })
+    await page.route('**/api/analyze', (route) => {
+      analyses++
+      const posted = route.request().postDataJSON()
+      return route.fulfill({ json: { ...fixture(posted.original_request), output_language: posted.output_language } })
+    })
+    await page.evaluate((data) => {
+      localStorage.setItem('briefready:language:v1', JSON.stringify({ ui: 'te', output: 'te' }))
+      sessionStorage.setItem('briefready:workspace:v1', JSON.stringify({ request: data.original_request, analysis: data, draft: '', checkedIds: [] }))
+    }, { ...fixture(fixtureRequest), output_language: 'en' })
+    await page.goto('/#overview')
+    await page.reload()
+    await expect(page.locator('html')).toHaveAttribute('lang', 'te')
+    await expect.poll(() => analyses).toBe(1)
+    await page.locator('.header-link').click()
+    await expect(page.locator('#client-request')).toHaveValue(`అనువాదం: ${fixtureRequest}`)
+  })
+
+  test('translates the request when it is analyzed in another language', async ({ page }) => {
+    let analyses = 0
+    await page.route('**/api/translate', (route) => {
+      const text: string = route.request().postDataJSON().text
+      return route.fulfill({ json: { text: text.startsWith('అనువాదం:') ? text : `అనువాదం: ${text}` } })
+    })
+    await page.route('**/api/analyze', (route) => {
+      analyses++
+      const posted = route.request().postDataJSON()
+      return route.fulfill({ json: { ...fixture(posted.original_request), output_language: posted.output_language } })
+    })
+    const input = page.locator('#client-request')
+    await input.fill(fixtureRequest)
+    await page.locator('.language-settings summary').click()
+    await page.getByLabel('Language').selectOption('te')
+    await expect(input).toHaveValue(`అనువాదం: ${fixtureRequest}`)
+    await page.locator('form').getByRole('button', { name: 'అభ్యర్థనను విశ్లేషించండి' }).click()
+    await expect(page.locator('.nav-title').first()).toHaveText('అవలోకనం')
+    await page.locator('.header-link').click()
+    await expect(input).toHaveValue(`అనువాదం: ${fixtureRequest}`)
+    expect(analyses).toBe(1)
+  })
+
   test('validates empty and oversized requests and supplies an editable example', async ({ page }) => {
     const input = page.getByRole('textbox', { name: 'Client request' })
     await page.getByRole('button', { name: 'Analyze request' }).click()

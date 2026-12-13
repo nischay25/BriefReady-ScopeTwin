@@ -4,6 +4,7 @@ import { effectiveScope, sourceDeliverables } from './effective-scope'
 import { restoreScope, type ScopeState } from './scope'
 import { MAX_DECISION_WEIGHT, rankQuestions, type DecisionWeights } from './questions'
 import { restoreScopeVersions, type ScopeVersion } from './scope-versions'
+import { translate } from './languages'
 
 export const SESSION_KEY = 'briefready:workspace:v1'
 export const REQUEST_LIMIT = 12_000
@@ -81,26 +82,27 @@ export function storeWorkspace(workspace: Workspace) {
 export const confirmedDeliverables = sourceDeliverables
 
 export function generateDraft(brief: Brief, scope?: ScopeState, weights?: DecisionWeights): string {
+  const t = (text: string) => translate(brief.output_language ?? 'en', text)
   const confirmed = brief.requirements.filter((item) => item.status === 'Confirmed')
   const list = (items: string[], fallback: string) => items.length ? items.join('\n') : fallback
   const { open } = effectiveScope(brief, scope)
   const questions = scope ? rankQuestions(brief, weights, scope, brief.decisions.length).ranking : brief.questions
 
   return [
-    '# Project brief',
-    '## Confirmed requirements\n' + list(confirmed.map((item) => [
+    '# ' + t('Project brief'),
+    '## ' + t('Confirmed requirements') + '\n' + list(confirmed.map((item) => [
       `- ${item.description}`,
-      ...item.evidence.map(({ quote }) => `  Source: “${quote}”`),
-    ].join('\n')), 'No confirmed requirements.'),
-    '## Confirmed deliverables\n' + list(
-      confirmedDeliverables(brief).map((item) => `- ${item.description}`), 'No confirmed deliverables.',
+      ...item.evidence.map(({ quote }) => `  ${t('Source')}: “${quote}”`),
+    ].join('\n')), t('No confirmed requirements.')),
+    '## ' + t('Confirmed deliverables') + '\n' + list(
+      confirmedDeliverables(brief).map((item) => `- ${item.description}`), t('No confirmed deliverables.'),
     ),
-    '## Open decisions\n' + list(
-      (scope ? open : brief.decisions).map((decision) => `- ${decision.description} • ${decision.resolution || 'To be confirmed.'}`),
-      'No open decisions.',
+    '## ' + t('Open decisions') + '\n' + list(
+      (scope ? open : brief.decisions).map((decision) => `- ${decision.description} • ${t(decision.resolution || 'To be confirmed.')}`),
+      t('No open decisions.'),
     ),
-    '## Clarification questions\n' + list(
-      questions.map((question, index) => `${index + 1}. ${question.prompt}`), 'No clarification questions.',
+    '## ' + t('Clarification questions') + '\n' + list(
+      questions.map((question, index) => `${index + 1}. ${question.prompt}`), t('No clarification questions.'),
     ),
   ].join('\n\n')
 }

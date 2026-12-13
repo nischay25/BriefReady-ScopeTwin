@@ -1,5 +1,38 @@
 # Development log
 
+## Round 3 — Multilingual workspace
+
+Saved local checkpoint `685b8f7`. Interface and AI output language are
+independent browser preferences. Interface switching leaves the active
+analysis, draft, decisions and saved versions intact. A new output language
+requires explicit confirmation before replacing an existing analysis.
+Regional UI wording uses local dictionaries with English fallback.
+
+FastAPI accepts an optional language on analysis, resolves automatic
+selection by script, and binds non-English output language to the signed
+ScopeTwin handoff. The provider uses the existing extraction, verification
+and comparison calls. Source text and evidence remain Unicode-exact. The
+server can add a separate source-language clarification prompt from verified
+quotes without another provider call. Scope comparison flags translated
+wording for review when a reliable evidence match exists.
+
+This iteration retains the existing design system and adds a language menu,
+regional font fallbacks, and the impact step in the intake illustration.
+
+Verification returned 80 backend passes and two opt-in live skips. The
+complete frontend run returned 31 passes and one opt-in live skip. A
+subsequent targeted scope-change run returned five passes, including the
+new cross-language comparison guard. Lint and production build passed.
+
+Live Hindi, Tamil and Telugu outputs contained confirmed text in the
+requested script with verbatim evidence. The Telugu browser flow also
+returned a ready ScopeTwin comparison, applied a client confirmation,
+showed active impact and restored the saved version after refresh. The
+English output check on Telugu source preserved exact quotes and exposed
+a source-language question, but did not meet the confirmed English prose
+check. A second English-output check on Hindi source also did not meet
+the evidence and confirmed prose checks. No production validation was run.
+
 ## Round 3 — Final design refinement
 
 Created local checkpoint `e6a6fa0` before editing. Added an SVG explanation

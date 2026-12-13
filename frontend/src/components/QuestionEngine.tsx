@@ -2,6 +2,8 @@ import type { Brief } from '../brief.generated'
 import { decisionWeight, MAX_DECISION_WEIGHT, QUESTION_BUDGET, rankQuestions, type DecisionWeights, type RankedQuestion } from '../questions'
 import type { ScopeState } from '../scope'
 import { CopyButton } from './CopyButton'
+import { useLanguage } from '../language-context'
+import { languages } from '../languages'
 
 export function QuestionEngine({ brief, scope, weights, onWeight, clientDecisions }: {
   brief: Brief
@@ -10,36 +12,54 @@ export function QuestionEngine({ brief, scope, weights, onWeight, clientDecision
   onWeight: (id: string, weight: number | null) => void
   clientDecisions: number
 }) {
+  const { t } = useLanguage()
   const { ranking, decisions } = rankQuestions(brief, weights, scope, brief.decisions.length)
   const descriptions = new Map(decisions.map((decision) => [decision.id, decision.description]))
   const requirements = new Map(brief.requirements.map((item) => [item.id, item.description]))
   const copy = ranking.map(({ prompt }, index) => `${index + 1}. ${prompt}`).join('\n')
 
   function renderQuestion(item: RankedQuestion, index: number) {
+    const sourceQuestions = brief.questions.filter((question) => question.source_prompt &&
+      question.decision_ids.some((id) => item.newlyCovered.includes(id)))
     return (
       <li key={item.id} className="ranked-question" data-blocking={item.blockerBonus > 0}>
         <span className="rank-badge" aria-hidden="true">{index + 1}</span>
         <div className="question-body">
           <div className="question-heading">
             <p className="requirement-title">{item.prompt}</p>
-            <CopyButton label={`Copy question ${index + 1}`} text={item.prompt} />
+            <CopyButton label={t('Copy question {n}', { n: index + 1 })} text={item.prompt} />
           </div>
           <p className="question-meta">
-            Adds {item.gain} importance points · {item.newlyCovered.length} newly covered {item.newlyCovered.length === 1 ? 'decision' : 'decisions'}
+            {t(item.newlyCovered.length === 1
+              ? 'Adds {n} importance points · {m} newly covered decision'
+              : 'Adds {n} importance points · {m} newly covered decisions',
+            { n: item.gain, m: item.newlyCovered.length })}
           </p>
-          <ul className="resolves-list" aria-label="Resolves">
-            {item.newlyCovered.map((id) => <li key={id}><span className="tag">Decision</span> {descriptions.get(id)}</li>)}
+          <ul className="resolves-list" aria-label={t('Resolves')}>
+            {item.newlyCovered.map((id) => <li key={id}><span className="tag">{t('Decision')}</span> {descriptions.get(id)}</li>)}
           </ul>
+          {brief.source_language && sourceQuestions.length > 0 && (
+            <details className="decision-weights">
+              <summary>{t('Ask using original wording')} · <span lang={brief.source_language}>{languages[brief.source_language]}</span></summary>
+              {sourceQuestions.map((question) => <div key={question.id} lang={brief.source_language}>
+                <p>{question.source_prompt}</p>
+                <CopyButton label={t('Copy original-language question')} text={question.source_prompt!} />
+              </div>)}
+            </details>
+          )}
           {item.blockerBonus > 0 && (
             <p className="question-conditional">
-              Priority boost +{item.blockerBonus}. The answer may unblock {item.blockedRequirements.length}{' '}
-              {item.blockedRequirements.length === 1 ? 'requirement' : 'requirements'}.
+              {t(item.blockedRequirements.length === 1
+                ? 'Priority boost +{n}. The answer may unblock {m} requirement.'
+                : 'Priority boost +{n}. The answer may unblock {m} requirements.',
+              { n: item.blockerBonus, m: item.blockedRequirements.length })}
               {' '}{item.blockedRequirements.map((id) => requirements.get(id)).join(' · ')}
             </p>
           )}
           {!!item.conditional.length && (
             <p className="question-conditional">
-              May also affect: {item.conditional.map((id) => descriptions.get(id)).join('; ')}. These decisions contribute no points.
+              {t('May also affect: {list}. These decisions contribute no points.',
+                { list: item.conditional.map((id) => descriptions.get(id)).join('; ') })}
             </p>
           )}
         </div>
@@ -51,26 +71,25 @@ export function QuestionEngine({ brief, scope, weights, onWeight, clientDecision
     <section className="card panel-content questions-panel" aria-labelledby="questions-title">
       <header className="page-head questions-head">
         <div>
-          <p className="eyebrow">Minimum question engine</p>
-          <h2 id="questions-title" tabIndex={-1}>Clarification questions</h2>
+          <p className="eyebrow">{t('Minimum question engine')}</p>
+          <h2 id="questions-title" tabIndex={-1}>{t('Clarification questions')}</h2>
           <p className="page-lede">
-            Ranked by the importance of newly covered decisions and the work those decisions may unblock.
-            The set stops when no question adds coverage.
+            {t('Ranked by the importance of newly covered decisions and the work those decisions may unblock. The set stops when no question adds coverage.')}
           </p>
         </div>
-        <CopyButton label="Copy questions" text={copy} disabled={!ranking.length} />
+        <CopyButton label={t('Copy questions')} text={copy} disabled={!ranking.length} />
       </header>
       {clientDecisions > 0 && (
         <p key={`${clientDecisions}:${ranking.length}`} className="question-scope-update" role="status">
-          {ranking.length} remaining {ranking.length === 1 ? 'question' : 'questions'} after {clientDecisions}{' '}
-          client-confirmed {clientDecisions === 1 ? 'decision' : 'decisions'}.
+          {t('{n} remaining questions after {m} client-confirmed decisions.',
+            { n: ranking.length, m: clientDecisions })}
         </p>
       )}
-      {clientDecisions > 0 && <a className="question-records-link" href="#scope-twin">Review or revise recorded client decisions</a>}
+      {clientDecisions > 0 && <a className="question-records-link" href="#scope-twin">{t('Review or revise recorded client decisions')}</a>}
 
       {decisions.length > 0 && (
         <details className="decision-weights">
-          <summary>Adjust decision importance</summary>
+          <summary>{t('Adjust decision importance')}</summary>
           <div className="weight-grid">
             {decisions.map((decision) => {
               const weight = decisionWeight(decision.weight, Object.hasOwn(weights, decision.id) ? weights[decision.id] : undefined)
@@ -82,13 +101,13 @@ export function QuestionEngine({ brief, scope, weights, onWeight, clientDecision
                     const value = Number(event.target.value)
                     onWeight(decision.id, value === decision.weight ? null : value)
                   }}>
-                    {choices.map((value) => <option key={value} value={value}>{value}{value === decision.weight ? ' (default)' : ''}</option>)}
+                    {choices.map((value) => <option key={value} value={value}>{value}{value === decision.weight ? ` ${t('(default)')}` : ''}</option>)}
                   </select>
                 </label>
               )
             })}
           </div>
-          <p className="muted weight-note">Changes rerank locally. No new request is sent to Gemini.</p>
+          <p className="muted weight-note">{t('Changes rerank locally. No new request is sent to Gemini.')}</p>
         </details>
       )}
 
@@ -97,7 +116,7 @@ export function QuestionEngine({ brief, scope, weights, onWeight, clientDecision
           <ol className="questions-list">{ranking.slice(0, QUESTION_BUDGET).map(renderQuestion)}</ol>
           {ranking.length > QUESTION_BUDGET && (
             <details className="decision-weights">
-              <summary>Show remaining questions</summary>
+              <summary>{t('Show remaining questions')}</summary>
               <ol className="questions-list" start={QUESTION_BUDGET + 1}>
                 {ranking.slice(QUESTION_BUDGET).map((item, index) => renderQuestion(item, index + QUESTION_BUDGET))}
               </ol>
@@ -106,8 +125,8 @@ export function QuestionEngine({ brief, scope, weights, onWeight, clientDecision
         </>
       ) : (
         <div className="empty-state">
-          <h3>No clarification questions.</h3>
-          <p>Every open decision is covered by a recorded answer, or the request is already specified.</p>
+          <h3>{t('No clarification questions.')}</h3>
+                              <p>{t('Every open decision is covered by a recorded answer, or the request is already specified.')}</p>
         </div>
       )}
     </section>

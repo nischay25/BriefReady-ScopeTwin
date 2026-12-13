@@ -5,6 +5,7 @@ from typing import Literal
 
 from .analysis import stable_id
 from .gemini import AnalysisError, StructuredModel, invalid_model_output
+from .languages import OutputLanguage, prose_instruction
 from .scope_schemas import Comparison, ScopeTwinResult
 from .schemas import Contract, Decision, Requirement, RequirementStatus, ReviewReason
 
@@ -55,13 +56,14 @@ def no_pair(status: Literal["no_meaningful_ambiguity", "insufficient_information
 
 async def generate_grounded_pair(
     model: StructuredModel, context: dict, evidence_choices: dict[tuple[str, str], list[tuple[str, str]]],
+    language: OutputLanguage = "en",
 ) -> ScopeTwinResult:
     for attempt in range(2):
         instruction = GENERATE if attempt == 0 else GENERATE + (
             "\nThe previous comparison used an invalid evidence reference. Choose one eligible link, "
             "copy an evidence option belonging to it exactly, or abstain."
         )
-        result = await model.generate(instruction, context, ScopeTwinResult)
+        result = await model.generate(instruction + prose_instruction(language), context, ScopeTwinResult)
         pair = result.comparison
         if result.status != "ready":
             if pair is not None:
@@ -98,6 +100,7 @@ async def simulate(
     model_factory: Callable[[], StructuredModel], *,
     excluded_decision_ids: frozenset[str] | set[str] = frozenset(),
     preferred_decision_id: str | None = None,
+    output_language: OutputLanguage = "en",
 ) -> ScopeTwinResult:
     requirements = {item.id: item for item in requirement_list}
     decisions = {item.id: item for item in decision_list}
@@ -164,7 +167,7 @@ async def simulate(
     try:
         async with asyncio.timeout(55):
             model = model_factory()
-            result = await generate_grounded_pair(model, context, evidence_choices)
+            result = await generate_grounded_pair(model, context, evidence_choices, output_language)
             return await verify_pair(model, context, result.comparison) if result.comparison else result
     except TimeoutError:
         raise AnalysisError(504, "model_timeout", "ScopeTwin reached its comparison time limit.") from None

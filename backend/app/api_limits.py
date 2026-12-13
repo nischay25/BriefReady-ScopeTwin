@@ -6,7 +6,7 @@ from collections import deque
 from starlette.responses import JSONResponse
 from starlette.types import ASGIApp, Receive, Scope, Send
 
-_MODEL_ROUTES = {"/api/analyze", "/api/scope-twin"}
+_MODEL_ROUTES = {"/api/analyze", "/api/scope-twin", "/api/translate"}
 _WINDOW = 60
 _MAX_CLIENTS = 2048
 _BODY_TIMEOUT = 10

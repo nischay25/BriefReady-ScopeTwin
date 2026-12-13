@@ -1,7 +1,9 @@
 import type { Brief } from '../brief.generated'
 import { dependencyIndex, validatedRelationships } from '../relationships'
+import { useLanguage } from '../language-context'
 
 export function RequirementRelationships({ brief }: { brief: Brief }) {
+  const { t } = useLanguage()
   const links = validatedRelationships(brief)
   const requirements = new Map(brief.requirements.map((item) => [item.id, item]))
   const { cyclic } = dependencyIndex(links)
@@ -9,14 +11,14 @@ export function RequirementRelationships({ brief }: { brief: Brief }) {
 
   return (
     <section className="card panel-content relationship-panel" aria-labelledby="relationships-title">
-      <h3 id="relationships-title">Dependencies and conflicts</h3>
+      <h3 id="relationships-title">{t('Dependencies and conflicts')}</h3>
       {cyclic.size > 0 && (
-        <p className="notice">Some requirements depend on each other. Ask the client which work can start first.</p>
+        <p className="notice">{t('Some requirements depend on each other. Ask the client which work can start first.')}</p>
       )}
       {links.length === 0 ? (
         <p className="muted">{hasExistingConflict
-          ? 'No links between separate requirements were verified. See the conflicting wording in the requirement review above.'
-          : 'No evidence-linked dependencies, conflicts, or missing prerequisites were detected.'}</p>
+          ? t('No links between separate requirements were verified. See the conflicting wording in the requirement review above.')
+          : t('No evidence-linked dependencies, conflicts, or missing prerequisites were detected.')}</p>
       ) : (
         <ul className="relationship-list">
           {links.map((link) => {
@@ -37,11 +39,11 @@ export function RequirementRelationships({ brief }: { brief: Brief }) {
             return (
               <li key={`${link.type}:${source.id}:${target.id}`} className="relationship-item">
                 <span className="tag" data-tone={conflict ? link.certainty === 'potential' ? 'unclear' : 'conflict'
-                  : missing ? 'missing' : 'confirmed'}>{label}</span>
+                  : missing ? 'missing' : 'confirmed'}>{t(label)}</span>
                 <div className="relationship-pair">
                   <div><strong>{source.description}</strong><blockquote>{link.source_evidence.quote}</blockquote></div>
                   <span className="relationship-connector">
-                    {conflict ? link.certainty === 'potential' ? 'may conflict with' : 'conflicts with' : 'requires'} <span aria-hidden="true">→</span>
+                    {t(conflict ? link.certainty === 'potential' ? 'may conflict with' : 'conflicts with' : 'requires')} <span aria-hidden="true">→</span>
                   </span>
                   <div><strong>{target.description}</strong>
                     {link.target_evidence && link.target_evidence.quote !== link.source_evidence.quote && (
@@ -49,7 +51,7 @@ export function RequirementRelationships({ brief }: { brief: Brief }) {
                     )}
                   </div>
                 </div>
-                <p className="muted">{consequence}</p>
+                <p className="muted">{t(consequence)}</p>
               </li>
             )
           })}

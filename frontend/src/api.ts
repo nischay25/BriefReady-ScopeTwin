@@ -1,4 +1,5 @@
 import type { Brief } from './brief.generated'
+import { isLanguage, type OutputPreference } from './languages'
 
 const messages: Record<string, string> = {
   invalid_request: 'Enter a client request using 1 to 12,000 characters.',
@@ -32,6 +33,8 @@ function isStringArray(value: unknown): value is string[] {
 
 export function isBrief(value: unknown): value is Brief {
   return hasTextFields(value, 'original_request') &&
+    (value.output_language === undefined || isLanguage(value.output_language)) &&
+    (value.source_language === undefined || isLanguage(value.source_language)) &&
     (value.analysis_token == null || typeof value.analysis_token === 'string') &&
     Array.isArray(value.requirements) && value.requirements.every((item: unknown) =>
       hasTextFields(item, 'id', 'description', 'status') &&
@@ -51,11 +54,12 @@ export function isBrief(value: unknown): value is Brief {
     ) &&
     Array.isArray(value.questions) && value.questions.every((item: unknown) =>
       hasTextFields(item, 'id', 'prompt') && isStringArray(item.decision_ids) &&
+      (item.source_prompt == null || typeof item.source_prompt === 'string') &&
       (item.conditional_decision_ids == null || isStringArray(item.conditional_decision_ids))
     ) && Array.isArray(value.interpretations)
 }
 
-export async function postProjectJson(path: '/api/analyze' | '/api/scope-twin', payload: object, signal: AbortSignal): Promise<unknown> {
+export async function postProjectJson(path: '/api/analyze' | '/api/scope-twin' | '/api/translate', payload: object, signal: AbortSignal): Promise<unknown> {
   let response: Response
   try {
     response = await fetch(path, {
@@ -86,9 +90,20 @@ export async function postProjectJson(path: '/api/analyze' | '/api/scope-twin', 
   return body
 }
 
-export async function requestAnalysis(original_request: string, signal: AbortSignal): Promise<Brief> {
-  const body = await postProjectJson('/api/analyze', { original_request }, signal)
-  if (!isBrief(body) || body.original_request !== original_request) {
+export async function translateText(text: string, language: OutputPreference, signal: AbortSignal): Promise<string> {
+  const body = await postProjectJson('/api/translate', { text, target_language: language }, signal)
+  if (!isRecord(body) || typeof body.text !== 'string' || !body.text.trim()) {
+    throw new Error('The translation API returned an unexpected response. Try again.')
+  }
+  return body.text
+}
+
+export async function requestAnalysis(original_request: string, signal: AbortSignal, language: OutputPreference = 'en'): Promise<Brief> {
+  const body = await postProjectJson('/api/analyze', {
+    original_request, ...(language === 'en' ? {} : { output_language: language }),
+  }, signal)
+  if (!isBrief(body) || body.original_request !== original_request ||
+      (language === 'auto' ? !body.output_language : (body.output_language ?? 'en') !== language)) {
     throw new Error('The analysis API returned an unexpected response. Try again.')
   }
   return body

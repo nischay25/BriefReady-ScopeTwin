@@ -136,8 +136,11 @@ export async function requestScope(brief: Brief, signal: AbortSignal, followUp?:
   excluded_decision_ids: string[]
   preferred_decision_id: string
 }): Promise<ScopeTwinResult> {
-  const { original_request, decisions, requirements, analysis_token } = brief
-  const result = await postProjectJson('/api/scope-twin', { original_request, decisions, requirements, analysis_token, ...followUp }, signal)
+  const { original_request, decisions, requirements, analysis_token, output_language } = brief
+  const result = await postProjectJson('/api/scope-twin', {
+    original_request, decisions, requirements, analysis_token,
+    ...(output_language && output_language !== 'en' ? { output_language } : {}), ...followUp,
+  }, signal)
   if (!isScopeResult(result, brief)) throw new Error('ScopeTwin returned an unexpected response.')
   if (followUp && result.comparison && result.comparison.decision_id !== followUp.preferred_decision_id) {
     throw new Error('ScopeTwin returned a comparison for a different decision.')

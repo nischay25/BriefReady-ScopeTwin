@@ -1,5 +1,6 @@
 import type { ComponentType } from 'react'
 import type { PreviewComponent } from '../scope.generated'
+import { useLanguage } from '../language-context'
 
 type Items = { items: string[] }
 
@@ -58,12 +59,13 @@ const registry: Record<PreviewComponent['kind'], { label: string; view: Componen
 }
 
 export function Preview({ component }: { component: PreviewComponent }) {
+  const { t } = useLanguage()
   const kind = Object.hasOwn(registry, component.kind) ? component.kind : 'workflow'
   const { label, view: View } = registry[kind]
   return (
     <div className="preview-surface" data-preview={kind}>
       <div className="preview-chrome">
-        <span className="preview-tab"><span className="preview-type-icon" aria-hidden="true" />{label}</span>
+        <span className="preview-tab"><span className="preview-type-icon" aria-hidden="true" />{t(label)}</span>
         <span className="preview-window-icon" aria-hidden="true" />
       </div>
       <div className="preview-screen">

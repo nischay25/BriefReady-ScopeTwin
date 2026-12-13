@@ -33,6 +33,14 @@ test('matches stable and changed IDs without guessing ambiguous pairs', () => {
     [req('b', 'Confirm the feature details', 'Different quote', 'Unclear')]).map((r) => r.type)).toEqual(['Added', 'Removed'])
 })
 
+test('does not count unmatched translated text as a scope addition or removal', () => {
+  const left = [req('en', 'Workshop booking form', 'Build the booking form.'), req('unmatched', 'Printed receipt')]
+  const right = [req('hi', 'कार्यशाला बुकिंग फ़ॉर्म', 'Build the booking form.'), req('unknown', 'रसीद')]
+  const changes = compareRequirements(left, right, [], true)
+  expect(changes.every((item) => item.type === 'Uncertain match')).toBe(true)
+  expect(changes.find((item) => item.before?.id === 'en')?.candidates).toEqual([right[0]])
+})
+
 test('retains the immutable original baseline, deduplicates, and drops corrupted saved data', () => {
   const noConfirmation = saveScopeVersion([], analysis([revised[0]]))
   expect(noConfirmation.versions).toHaveLength(0)

@@ -23,7 +23,7 @@ function sorted(items: string[]) {
 function snapshot(brief: Brief, scope?: ScopeState): Pick<ScopeVersion, 'brief' | 'scope'> {
   const records = recordedDecisions(scope)
   const copy: Brief = {
-    original_request: brief.original_request, requirements: brief.requirements, deliverables: brief.deliverables,
+    original_request: brief.original_request, output_language: brief.output_language, requirements: brief.requirements, deliverables: brief.deliverables,
     decisions: brief.decisions, relationships: validatedRelationships(brief), questions: [], interpretations: [],
   }
   return structuredClone({

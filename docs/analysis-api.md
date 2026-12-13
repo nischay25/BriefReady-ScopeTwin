@@ -53,3 +53,16 @@ The SDK allows up to two attempts for transient provider errors, with a 12-secon
 ## Development verification
 
 On December 5, 2026, the Phase 1 baseline passed all three backend tests and the frontend build. The Phase 2 run passed 32 tests with two dependency deprecation warnings. The mocked checks exercised both structured calls through the official SDK, Evidence Lock, API validation, quota handling, retries, and timeouts. The live test skipped because the backend process had neither a configured Gemini key nor model ID. The regenerated TypeScript contract, frontend build and lint, and Python dependency check all passed.
+## Analysis language
+
+Analysis accepts optional `output_language` values `en`, `hi`, `te`,
+`ta`, and `auto`. The response records the resolved output language and
+detected source language. Automatic selection checks supported Indic
+scripts and falls back to English. The original request and locked evidence
+stay verbatim. A question can include a separate `source_prompt` when a
+supported source language differs and source evidence exists.
+
+Send the analysis response's resolved `output_language` back with every
+ScopeTwin request. ScopeTwin accepts only concrete languages. The signature
+binds non-English locale values. Existing English handoffs continue to
+verify with the default language and the same signing key.

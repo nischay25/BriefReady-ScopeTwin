@@ -2,6 +2,17 @@
 
 ## Identity and layout
 
+The language menu uses two native selects with independent saved
+preferences. The document language follows the interface setting. Indic
+script fallbacks use available Noto fonts, Nirmala UI and platform fonts,
+with a more generous line height. The application continues to display
+the client's exact source evidence separately from translated analysis.
+
+The multilingual pass changed the raw production bundle from 336.51 to
+361.39 kB JavaScript and from 59.68 to 60.92 kB CSS. The final build reported
+105.81 kB JavaScript and 13.17 kB CSS compressed with gzip. Dictionaries
+ship locally and language switching makes no API requests.
+
 The BriefReady mark shows two paths converging. The intake illustration uses
 the same idea to explain how a request becomes an agreed scope. Both are SVG.
 Geist is self-hosted, with Inter and system fallbacks.

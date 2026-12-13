@@ -1,6 +1,7 @@
 import { useEffect, useRef, type KeyboardEvent, type ReactNode } from 'react'
 import type { Brief } from '../brief.generated'
 import { workspaceLinks, type WorkspaceSection } from '../workspace-navigation'
+import { useLanguage } from '../language-context'
 
 const iconProps = {
   viewBox: '0 0 20 20',
@@ -87,6 +88,7 @@ export function WorkspaceNav({ section, brief, checkedIds, deliverableIds, colla
   collapsed: boolean
   onToggle: () => void
 }) {
+  const { t, ui } = useLanguage()
   const navRef = useRef<HTMLElement>(null)
   useEffect(() => {
     const nav = navRef.current
@@ -96,58 +98,58 @@ export function WorkspaceNav({ section, brief, checkedIds, deliverableIds, colla
     const viewport = nav.getBoundingClientRect()
     if (item.left < viewport.left) nav.scrollLeft -= viewport.left - item.left + 4
     else if (item.right > viewport.right) nav.scrollLeft += item.right - viewport.right + 4
-  }, [section])
+  }, [section, ui])
 
   const counts = { Confirmed: 0, Unclear: 0, Missing: 0 }
   for (const requirement of brief.requirements) counts[requirement.status] += 1
   const checked = deliverableIds.filter((id) => checkedIds.includes(id)).length
 
   return (
-    <aside className="workspace-sidebar" aria-label="Workspace sidebar">
+    <aside className="workspace-sidebar" aria-label={t('Workspace sidebar')}>
       <div className="sidebar-head">
-        <p className="eyebrow">Analysis workspace</p>
+        <p className="eyebrow">{t('Analysis workspace')}</p>
         <button type="button" className="sidebar-toggle" onClick={onToggle}
-          aria-label={collapsed ? 'Expand sidebar' : 'Collapse sidebar'}
-          title={collapsed ? 'Expand sidebar' : 'Collapse sidebar'}
+          aria-label={t(collapsed ? 'Expand sidebar' : 'Collapse sidebar')}
+          title={t(collapsed ? 'Expand sidebar' : 'Collapse sidebar')}
           aria-expanded={!collapsed} aria-controls="workspace-review-status">
           <svg {...iconProps}><rect x="2.5" y="4" width="15" height="12" rx="2" /><path d="M7.5 4v12" /></svg>
         </button>
       </div>
-      <nav ref={navRef} className="workspace-nav" aria-label="Analysis workspace" onKeyDown={nextFocus}>
+      <nav ref={navRef} className="workspace-nav" aria-label={t('Analysis workspace')} onKeyDown={nextFocus}>
         {workspaceLinks.map(([id, title]) => (
           <a
             key={id}
             href={`#${id}`}
             data-section={id}
-            title={collapsed ? title : undefined}
-            aria-label={title}
+            title={collapsed ? t(title) : undefined}
+            aria-label={t(title)}
             aria-current={section === id ? 'page' : undefined}
           >
             <span className="nav-icon" aria-hidden="true">{icons[id]}</span>
-            <span className="nav-title" aria-hidden="true">{title}</span>
+            <span className="nav-title" aria-hidden="true">{t(title)}</span>
           </a>
         ))}
       </nav>
-      <section className="sidebar-summary" id="workspace-review-status" aria-label="Review status">
-        <p className="eyebrow">Review status</p>
+      <section className="sidebar-summary" id="workspace-review-status" aria-label={t('Review status')}>
+        <p className="eyebrow">{t('Review status')}</p>
         <div className="summary-row" data-tone="confirmed">
           <span className="status-dot" aria-hidden="true" />
-          <span className="summary-label">Confirmed</span>
+          <span className="summary-label">{t('Confirmed')}</span>
           <span className="summary-value">{counts.Confirmed}</span>
         </div>
         <div className="summary-row" data-tone="unclear">
           <span className="status-dot" aria-hidden="true" />
-          <span className="summary-label">Unclear</span>
+          <span className="summary-label">{t('Unclear')}</span>
           <span className="summary-value">{counts.Unclear}</span>
         </div>
         <div className="summary-row" data-tone="missing">
           <span className="status-dot" aria-hidden="true" />
-          <span className="summary-label">Missing</span>
+          <span className="summary-label">{t('Missing')}</span>
           <span className="summary-value">{counts.Missing}</span>
         </div>
         <div className="summary-progress">
           <div className="summary-row">
-            <span className="summary-label">Deliverables</span>
+            <span className="summary-label">{t('Deliverables')}</span>
             <span className="summary-value">{checked}/{deliverableIds.length}</span>
           </div>
           <span className="progress-track" aria-hidden="true">

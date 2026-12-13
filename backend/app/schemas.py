@@ -83,6 +83,7 @@ class Interpretation(Contract):
 
 
 class Question(Contract):
+    source_prompt: str | None = None
     id: str
     prompt: str
     decision_ids: list[str]
@@ -101,6 +102,8 @@ class RequirementRelationship(Contract):
 
 class Brief(Contract):
     original_request: str
+    output_language: Literal["en", "hi", "te", "ta"] = "en"
+    source_language: Literal["en", "hi", "te", "ta"] = "en"
     requirements: list[Requirement]
     decisions: list[Decision]
     deliverables: list[Deliverable]

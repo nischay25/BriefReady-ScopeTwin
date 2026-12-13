@@ -31,7 +31,7 @@ async def analysis_error(_request: Request, exc: AnalysisError) -> JSONResponse:
 
 @app.exception_handler(RequestValidationError)
 async def validation_error(request: Request, exc: RequestValidationError) -> JSONResponse:
-    if request.url.path.rstrip("/") not in ("/api/analyze", "/api/scope-twin"):
+    if request.url.path.rstrip("/") not in ("/api/analyze", "/api/scope-twin", "/api/translate"):
         return await request_validation_exception_handler(request, exc)
     return JSONResponse(
         status_code=422,
@@ -40,6 +40,8 @@ async def validation_error(request: Request, exc: RequestValidationError) -> JSO
             "message": (
                 "Send a nonblank original_request string of at most 12,000 characters and valid analysis data."
                 if request.url.path.rstrip("/") == "/api/scope-twin"
+                else "Send nonblank text of at most 12,000 characters and a valid target_language."
+                if request.url.path.rstrip("/") == "/api/translate"
                 else "Send a nonblank original_request string of at most 12,000 characters."
             ),
         }},

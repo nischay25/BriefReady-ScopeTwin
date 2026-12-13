@@ -29,14 +29,20 @@ function possibleMatch(a: Requirement, b: Requirement) {
   return text === normalize(b.description) && !/^confirm the .+ details$/.test(text)
 }
 
-export function compareRequirements(before: Requirement[], after: Requirement[], manual: ManualPair[] = []) {
+export function compareRequirements(before: Requirement[], after: Requirement[], manual: ManualPair[] = [], crossLanguage = false) {
   const changes: Change[] = []
   const left = new Map(before.map((r) => [r.id, r]))
   const right = new Map(after.map((r) => [r.id, r]))
-  function pair(a: Requirement, b: Requirement) {
+  function pair(a: Requirement, b: Requirement, reviewed = false) {
     left.delete(a.id)
     right.delete(b.id)
     const reasons: string[] = []
+    if (crossLanguage && !reviewed && (normalize(a.description) !== normalize(b.description) ||
+        normalize(a.review_candidate ?? '') !== normalize(b.review_candidate ?? ''))) {
+      changes.push({ type: 'Uncertain match', before: a, candidates: [b],
+        reasons: ['The analysis languages differ. Check whether the wording describes the same work.'] })
+      return
+    }
     if (normalize(a.description) !== normalize(b.description)) reasons.push('Requirement wording changed.')
     if (a.status !== b.status) reasons.push(`Review status changed from ${a.status} to ${b.status}.`)
     if ((a.kind ?? null) !== (b.kind ?? null)) reasons.push('Requirement type changed.')
@@ -52,7 +58,7 @@ export function compareRequirements(before: Requirement[], after: Requirement[],
   for (const [aId, bId] of manual) {
     const a = left.get(aId)
     const b = right.get(bId)
-    if (a && b && possibleMatch(a, b)) pair(a, b)
+    if (a && b && possibleMatch(a, b)) pair(a, b, true)
   }
   function possibilities() {
     return [...left.values()].map((a) => ({ a, candidates: [...right.values()].filter((b) => possibleMatch(a, b)) }))
@@ -72,23 +78,28 @@ export function compareRequirements(before: Requirement[], after: Requirement[],
   const uncertainRight = new Set<string>()
   for (const { a, candidates: matches } of possibilities()) {
     matches.forEach((b) => uncertainRight.add(b.id))
-    changes.push(matches.length
-      ? { type: 'Uncertain match', before: a, candidates: matches, reasons: ['More than one pairing is supported by the wording or evidence.'] }
+    changes.push(matches.length || crossLanguage
+      ? { type: 'Uncertain match', before: a, candidates: matches, reasons: [matches.length
+        ? 'More than one pairing is supported by the wording or evidence.'
+        : 'No reliable match could be verified across analysis languages.'] }
       : { type: 'Removed', before: a, reasons: ['No reliable counterpart was found in the revised version.'] })
   }
   for (const b of right.values()) {
-    if (!uncertainRight.has(b.id)) changes.push({ type: 'Added', after: b, reasons: ['No reliable counterpart was found in the baseline.'] })
+    if (!uncertainRight.has(b.id)) changes.push(crossLanguage
+      ? { type: 'Uncertain match', after: b, reasons: ['No reliable match could be verified across analysis languages.'] }
+      : { type: 'Added', after: b, reasons: ['No reliable counterpart was found in the baseline.'] })
   }
   return changes.sort((a, b) => requirementChangeTypes.indexOf(a.type) - requirementChangeTypes.indexOf(b.type))
 }
 
 export function compareScopeVersions(baseline: ScopeVersion, revised: ScopeVersion, manual?: ManualPair[]) {
-  const changes = compareRequirements(baseline.brief.requirements, revised.brief.requirements, manual)
+  const crossLanguage = (baseline.brief.output_language ?? 'en') !== (revised.brief.output_language ?? 'en')
+  const changes = compareRequirements(baseline.brief.requirements, revised.brief.requirements, manual, crossLanguage)
   const left = effectiveScope(baseline.brief, baseline.scope)
   const right = effectiveScope(revised.brief, revised.scope)
   const oldComponents = left.accepted.flatMap(({ option }) => option.technical_components)
   const newComponents = right.accepted.flatMap(({ option }) => option.technical_components)
-  const technical = oldComponents.length && newComponents.length
+  const technical = !crossLanguage && oldComponents.length && newComponents.length
     ? compareTechnicalInventories(oldComponents, newComponents) : undefined
   const aligned = new Map(changes.flatMap(({ before, after }) => before && after ? [[before.id, after.id] as const] : []))
   const alignedIds = (scope: typeof left, translate: boolean) => {
@@ -139,6 +150,8 @@ export function compareScopeVersions(baseline: ScopeVersion, revised: ScopeVersi
     ...[...revisedLinks].filter(([key]) => !baselineLinks.has(key)).map(([key, item]) => ({ ...item, key, change: 'Added' })),
     ...[...baselineLinks].filter(([key]) => !revisedLinks.has(key)).map(([key, item]) => ({ ...item, key, change: 'Removed' })),
   ]
-  return { changes, technical, scoreAvailable, addedDeliverables, removedDeliverables, pending, dependencies, relationshipChanges,
+  return { changes, technical, scoreAvailable, crossLanguage,
+    addedDeliverables: crossLanguage ? [] : addedDeliverables, removedDeliverables: crossLanguage ? [] : removedDeliverables,
+    pending: crossLanguage ? [] : pending, dependencies, relationshipChanges: crossLanguage ? [] : relationshipChanges,
     availableComponents: { baseline: oldComponents.length, revised: newComponents.length } }
 }

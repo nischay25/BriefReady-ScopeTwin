@@ -181,6 +181,18 @@
     "Question": {
       "additionalProperties": false,
       "properties": {
+        "source_prompt": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Source Prompt"
+        },
         "id": {
           "title": "Id",
           "type": "string"
@@ -388,6 +400,28 @@
   "properties": {
     "original_request": {
       "title": "Original Request",
+      "type": "string"
+    },
+    "output_language": {
+      "default": "en",
+      "enum": [
+        "en",
+        "hi",
+        "te",
+        "ta"
+      ],
+      "title": "Output Language",
+      "type": "string"
+    },
+    "source_language": {
+      "default": "en",
+      "enum": [
+        "en",
+        "hi",
+        "te",
+        "ta"
+      ],
+      "title": "Source Language",
       "type": "string"
     },
     "requirements": {

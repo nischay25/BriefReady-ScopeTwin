@@ -5,6 +5,7 @@ from typing import Annotated, Literal
 from pydantic import Field, StringConstraints, ValidationError, field_validator
 
 from .gemini import StructuredModel, invalid_model_output
+from .languages import OutputLanguage, QUESTIONS, prose_instruction, resolve_language
 from .requirement_graph import MAX_RELATIONSHIPS, RelationshipCandidate, validate_relationships
 from .schemas import (
     Brief, Contract, Decision, Deliverable, Evidence, Question, Requirement,
@@ -111,6 +112,7 @@ def stable_id(prefix: str, *parts: object) -> str:
 
 def lock_requirement(
     candidate: Candidate, quotes: tuple[str, ...], verdict: Verdict | None,
+    language: OutputLanguage = "en",
 ) -> Requirement | None:
     status = RequirementStatus.MISSING
     description = f"Confirm the {candidate.kind.value} details"
@@ -137,6 +139,9 @@ def lock_requirement(
         status = RequirementStatus.CONFIRMED
         description = candidate.description
 
+    if language != "en" and (status == RequirementStatus.UNCLEAR or review_candidate):
+        description = QUESTIONS[language][0].format(item=candidate.kind.value)
+
     return Requirement(
         id=stable_id("req", candidate.kind.value, description, quotes, status.value, review_candidate),
         kind=candidate.kind,
@@ -148,8 +153,9 @@ def lock_requirement(
     )
 
 
-async def analyze(source: str, model: StructuredModel) -> Brief:
-    extraction = await model.generate(EXTRACT, {"original_request": source}, Extraction)
+async def analyze(source: str, model: StructuredModel, language: OutputLanguage = "en") -> Brief:
+    source_language = resolve_language("auto", source)
+    extraction = await model.generate(EXTRACT + prose_instruction(language), {"original_request": source}, Extraction)
     evidence: dict[int, tuple[str, ...]] = {}
     for index, candidate in enumerate(extraction.requirements):
         if candidate.status == RequirementStatus.MISSING:
@@ -182,7 +188,7 @@ async def analyze(source: str, model: StructuredModel) -> Brief:
     for index, candidate in enumerate(extraction.requirements):
         if candidate.status == RequirementStatus.MISSING and index not in evidence:
             continue
-        requirement = lock_requirement(candidate, evidence.get(index, ()), verdicts.get(index))
+        requirement = lock_requirement(candidate, evidence.get(index, ()), verdicts.get(index), language)
         if requirement is not None:
             by_index[index] = requirements.setdefault(requirement.id, requirement)
 
@@ -198,7 +204,17 @@ async def analyze(source: str, model: StructuredModel) -> Brief:
             id=decision_id, requirement_ids=linked, description=description, weight=1,
             resolution="To be confirmed.",
         ))
-        questions.append(Question(id=stable_id("question", decision_id), prompt=prompt, decision_ids=[decision_id]))
+        source_prompt = None
+        if source_language != language:
+            excerpts = list(dict.fromkeys(
+                item.quote for req_id in linked for item in requirements[req_id].evidence
+            ))[:2]
+            if excerpts:
+                text = " / ".join(f"“{quote[:160]}”" + ("…" if len(quote) > 160 else "") for quote in excerpts)
+                source_prompt = (f"Could you clarify this wording: {text}?" if source_language == "en"
+                                 else QUESTIONS[source_language][0].format(item=text))
+        questions.append(Question(id=stable_id("question", decision_id), prompt=prompt,
+                                  decision_ids=[decision_id], source_prompt=source_prompt))
 
     for link in relationships:
         left, right = link.source_requirement_id, link.target_requirement_id
@@ -212,6 +228,9 @@ async def analyze(source: str, model: StructuredModel) -> Brief:
         quotes = f"“{link.source_evidence.quote[:160]}” and “{link.target_evidence.quote[:160]}”"
         prompt = (f"Which instruction should take precedence: {quotes}?" if supported
                   else f"Do {quotes} apply under different conditions? Please clarify when each applies.")
+        if language != "en":
+            prompt = QUESTIONS[language][1 if supported else 2].format(item=quotes)
+            description = prompt
         decision_id = stable_id("decision-conflict", left, right)
         add_decision(decision_id, [left, right], description, prompt)
         link.decision_id = decision_id
@@ -237,10 +256,15 @@ async def analyze(source: str, model: StructuredModel) -> Brief:
         prompt = clarification_prompt(requirement)
         if dependents := missing_dependents.get(requirement.id):
             prompt = f"Can you clarify {requirement.description} so we can proceed with {dependents[0]}?"
+        if language != "en":
+            excerpts = " / ".join(f"“{item.quote}”" for item in requirement.evidence[:2])
+            template = 1 if requirement.review_reason == ReviewReason.CONTRADICTION else 3 if dependents else 0
+            prompt = QUESTIONS[language][template].format(item=excerpts or requirement.description)
         add_decision(decision_id, [requirement.id], requirement.description, prompt)
 
     return Brief(
-        original_request=source, requirements=list(requirements.values()),
+        original_request=source, output_language=language, source_language=source_language,
+        requirements=list(requirements.values()),
         decisions=decisions, questions=questions, deliverables=deliverables, interpretations=[],
         relationships=relationships,
     )

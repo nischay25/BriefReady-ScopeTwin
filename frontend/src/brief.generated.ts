@@ -6,6 +6,8 @@
  */
 
 export type OriginalRequest = string;
+export type OutputLanguage = "en" | "hi" | "te" | "ta";
+export type SourceLanguage = "en" | "hi" | "te" | "ta";
 export type Id = string;
 export type Description = string;
 export type RequirementStatus = "Confirmed" | "Unclear" | "Missing";
@@ -43,6 +45,7 @@ export type Complexity = "low" | "medium" | "high";
 export type Rationale = string;
 export type Impacts = Impact[];
 export type Interpretations = Interpretation[];
+export type SourcePrompt = string | null;
 export type Id4 = string;
 export type Prompt = string;
 export type DecisionIds = string[];
@@ -61,6 +64,8 @@ export type Relationships = RequirementRelationship[];
 
 export interface Brief {
   original_request: OriginalRequest;
+  output_language?: OutputLanguage;
+  source_language?: SourceLanguage;
   requirements: Requirements;
   decisions: Decisions;
   deliverables: Deliverables;
@@ -109,6 +114,7 @@ export interface Impact {
   rationale: Rationale;
 }
 export interface Question {
+  source_prompt?: SourcePrompt;
   id: Id4;
   prompt: Prompt;
   decision_ids: DecisionIds;

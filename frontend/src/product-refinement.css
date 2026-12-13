@@ -6,9 +6,34 @@
   --scope-canvas: #f0f4ef;
   --scope-line: #8ba696;
 }
+:root:lang(hi) { --sans: Geist, "Noto Sans Devanagari", "Nirmala UI", Mangal, sans-serif; }
+:root:lang(te) { --sans: Geist, "Noto Sans Telugu", "Nirmala UI", Gautami, sans-serif; }
+:root:lang(ta) { --sans: Geist, "Noto Sans Tamil", "Nirmala UI", Latha, sans-serif; }
+.language-settings { position: relative; flex: none; }
+.language-settings summary { cursor: pointer; list-style: none; }
+.language-settings summary::-webkit-details-marker { display: none; }
+.language-settings summary span { color: var(--muted); font-weight: 500; }
+.language-panel {
+  position: absolute; right: 0; top: calc(100% + 6px); z-index: 25;
+  display: grid; gap: var(--s2); width: min(224px, calc(100vw - 24px));
+  padding: var(--s3); border: 1px solid var(--line); border-radius: var(--radius);
+  background: var(--paper); box-shadow: var(--shadow-md);
+  animation: fade-in var(--motion-control) var(--ease) both;
+}
+.language-panel .change-field { gap: 4px; font-size: 0.75rem; }
+.language-panel select { padding: 5px 8px; font-size: 0.8rem; line-height: 1.3; }
+.language-panel .muted { font-size: 0.7rem; line-height: 1.45; }
+[lang="hi"], [lang="te"], [lang="ta"] { line-height: 1.65; }
+@media (max-width: 575px) {
+  .header-inner, .header-actions { flex-wrap: wrap; }
+  .workspace-sidebar { position: static; }
+  .header-inner { padding-block: 7px; }
+  .language-settings summary span { display: none; }
+  .language-panel { position: fixed; inset: 61px 12px auto auto; }
+}
 
 .intro { display: grid; align-items: center; gap: var(--s4); }
-.intro-copy { min-width: 0; animation: view-in var(--motion-view) var(--ease) both; }
+.intro-copy { min-width: 0; overflow-wrap: anywhere; animation: view-in var(--motion-view) var(--ease) both; }
 .scope-illustration {
   align-self: center; width: 100%; max-width: 440px; margin: 0;
   border: 1px solid var(--line); border-radius: var(--radius-lg); background: var(--scope-canvas);
@@ -72,9 +97,173 @@
 }
 
 @media (max-width: 600px) {
-  .intro { gap: var(--s3); }
+  .intro { grid-template-columns: minmax(0, 1fr); gap: var(--s3); }
+  .intake .field-bar { flex-wrap: wrap; }
+  .intake .form-footer .primary { white-space: normal; overflow-wrap: anywhere; }
   .scope-illustration { max-width: 360px; }
   .overview-next { padding: var(--s3); }
   .overview-next .button { width: 100%; }
   .overview-links { gap: var(--s2) var(--s3); }
+}
+
+/* ---------------------------------------------------------------------------
+   Motion polish. Same palette; opacity and transform only.
+--------------------------------------------------------------------------- */
+.workspace-nav a .nav-icon { transition: transform 180ms var(--ease); }
+.workspace-nav a:hover .nav-icon { transform: translateY(-1px); }
+.workspace-nav a[aria-current="page"] .nav-icon { color: var(--forest); }
+
+.stat { transition: transform 200ms var(--ease), box-shadow 200ms var(--ease), border-color 200ms var(--ease); }
+.stat:hover { transform: translateY(-2px); box-shadow: var(--shadow-sm); border-color: #cbd6cd; }
+
+.card { transition: border-color 200ms var(--ease), box-shadow 200ms var(--ease); }
+.card:hover { border-color: #cbd6cd; }
+
+.ranked-question { transition: border-color 200ms var(--ease), background-color 200ms var(--ease); }
+.ranked-question:hover { border-color: #cbd6cd; background: #fcfdfb; }
+
+.checklist input:checked { animation: check-pop 180ms var(--ease); }
+
+.workspace-view:not([hidden]) .stat,
+.workspace-view:not([hidden]) .requirement,
+.workspace-view:not([hidden]) .ranked-question,
+.workspace-view:not([hidden]) .checklist > li,
+.workspace-view:not([hidden]) .twin-option {
+  animation: fade-in 260ms var(--ease) both;
+}
+.workspace-view:not([hidden]) .stat:nth-child(2),
+.workspace-view:not([hidden]) .requirement:nth-child(2),
+.workspace-view:not([hidden]) .ranked-question:nth-child(2),
+.workspace-view:not([hidden]) .checklist > li:nth-child(2),
+.workspace-view:not([hidden]) .twin-option:nth-child(2) { animation-delay: 35ms; }
+.workspace-view:not([hidden]) .stat:nth-child(3),
+.workspace-view:not([hidden]) .requirement:nth-child(3),
+.workspace-view:not([hidden]) .ranked-question:nth-child(3),
+.workspace-view:not([hidden]) .checklist > li:nth-child(3) { animation-delay: 70ms; }
+.workspace-view:not([hidden]) .stat:nth-child(4),
+.workspace-view:not([hidden]) .requirement:nth-child(4),
+.workspace-view:not([hidden]) .ranked-question:nth-child(4),
+.workspace-view:not([hidden]) .checklist > li:nth-child(4) { animation-delay: 105ms; }
+.workspace-view:not([hidden]) .requirement:nth-child(n + 5),
+.workspace-view:not([hidden]) .ranked-question:nth-child(n + 5),
+.workspace-view:not([hidden]) .checklist > li:nth-child(n + 5) { animation-delay: 140ms; }
+
+details[open] > :not(summary) { animation: fade-in 200ms var(--ease) both; }
+
+.impact-table tbody tr[data-change]:hover > * { background: var(--forest-soft); }
+.impact-score-link { transition: color 150ms var(--ease), opacity 150ms var(--ease); }
+.impact-score-link:hover { color: var(--forest-deep); }
+
+.language-mismatch {
+  display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between;
+  gap: var(--s2) var(--s4); margin-bottom: var(--s4);
+  border-left: 3px solid var(--amber); background: #fbf6ec;
+}
+.language-mismatch p { margin: 0; }
+.language-mismatch a { font-weight: 650; white-space: nowrap; }
+
+@media (prefers-reduced-motion: reduce) {
+  .stat:hover, .workspace-nav a:hover .nav-icon { transform: none; }
+}
+
+/* ---------------------------------------------------------------------------
+   Motion and interaction polish
+--------------------------------------------------------------------------- */
+html { scroll-padding-top: 84px; }
+@media (prefers-reduced-motion: no-preference) { html { scroll-behavior: smooth; } }
+
+.scroll-progress {
+  position: fixed; inset: 0 0 auto; z-index: 40; height: 3px;
+  background: var(--forest); transform: scaleX(0); transform-origin: 0 50%;
+  pointer-events: none;
+}
+@supports (animation-timeline: scroll()) {
+  .scroll-progress {
+    animation: scroll-progress linear both;
+    animation-timeline: scroll(root block);
+  }
+  .site-header {
+    animation: header-elevate linear both;
+    animation-timeline: scroll(root block);
+    animation-range: 0 120px;
+  }
+}
+@keyframes scroll-progress { from { transform: scaleX(0); } to { transform: scaleX(1); } }
+@keyframes header-elevate { to { box-shadow: 0 10px 28px rgba(32, 42, 35, 0.08); } }
+
+.workspace-nav a { transition: background-color 160ms var(--ease), color 160ms var(--ease), border-color 160ms var(--ease), transform 200ms var(--ease); }
+.workspace-nav a:hover { transform: translateX(2px); }
+.workspace-nav a .nav-icon { transition: transform 200ms var(--ease), color 160ms var(--ease); }
+.workspace-nav a:hover .nav-icon { transform: translateY(-1px) scale(1.08); }
+.workspace-nav a[aria-current="page"] .nav-icon { transform: scale(1.05); }
+
+.primary { position: relative; overflow: hidden; }
+@media (hover: hover) {
+  .primary::before {
+    content: ""; position: absolute; inset: 0; pointer-events: none;
+    background: linear-gradient(110deg, transparent 24%, rgba(255, 255, 255, 0.17) 46%, transparent 68%);
+    transform: translateX(-130%); transition: transform 560ms var(--ease);
+  }
+  .primary:hover:not(:disabled)::before { transform: translateX(130%); }
+}
+.form-footer .primary > span[aria-hidden="true"]:last-child { transition: transform 200ms var(--ease); }
+.form-footer .primary:hover:not(:disabled) > span[aria-hidden="true"]:last-child { transform: translateX(3px); }
+
+.language-panel { transform-origin: top right; animation: panel-in 200ms var(--ease) both; }
+@keyframes panel-in { from { opacity: 0; transform: translateY(-4px) scale(0.97); } to { opacity: 1; transform: none; } }
+
+.notice { animation: notice-in 220ms var(--ease) both; }
+@keyframes notice-in { from { opacity: 0; transform: translateX(-6px); } to { opacity: 1; transform: none; } }
+.error-notice { animation: notice-in 240ms var(--ease) both; }
+
+.skeleton {
+  background-image: linear-gradient(100deg, #e5ebe5 18%, #f2f6f1 38%, #e5ebe5 58%);
+  background-size: 220% 100%;
+  animation: skeleton-shimmer 1.5s linear infinite;
+}
+@keyframes skeleton-shimmer { from { background-position: 150% 0; } to { background-position: -50% 0; } }
+
+.stat-value { animation: value-pop 360ms var(--ease) both; }
+@keyframes value-pop { from { opacity: 0; transform: translateY(5px) scale(0.96); } to { opacity: 1; transform: none; } }
+.stat:nth-child(2) .stat-value { animation-delay: 40ms; }
+.stat:nth-child(3) .stat-value { animation-delay: 80ms; }
+.stat:nth-child(4) .stat-value { animation-delay: 120ms; }
+
+@media (hover: hover) {
+  .feature-card { transition: transform 220ms var(--ease), box-shadow 220ms var(--ease), border-color 220ms var(--ease); }
+  .feature-card:hover { transform: translateY(-2px); box-shadow: var(--shadow-md); border-color: #cbd6cd; }
+  .impact-score { transition: border-color 200ms var(--ease), box-shadow 200ms var(--ease); }
+  .impact-score:hover { border-color: #cbd6cd; box-shadow: var(--shadow-sm); }
+}
+
+.workspace-view:not([hidden]) .feature-card { animation: fade-in 300ms var(--ease) both; }
+.workspace-view:not([hidden]) .feature-card:nth-child(2) { animation-delay: 55ms; }
+.workspace-view:not([hidden]) .overview-next { animation: fade-in 320ms var(--ease) 30ms both; }
+
+.impact-table th, .impact-table td { transition: background-color 160ms var(--ease); }
+.impact-bar-fill { position: relative; overflow: hidden; }
+@media (prefers-reduced-motion: no-preference) {
+  .impact-bar-fill::after {
+    content: ""; position: absolute; inset: 0;
+    background: linear-gradient(100deg, transparent 30%, rgba(255, 255, 255, 0.38) 50%, transparent 70%);
+    transform: translateX(-110%);
+    animation: bar-sheen 2.4s var(--ease) 700ms 2;
+  }
+}
+@keyframes bar-sheen { to { transform: translateX(110%); } }
+
+.page-head h2 { position: relative; }
+.page-head h2::after {
+  content: ""; display: block; width: 46px; height: 2px; margin-top: 10px;
+  background: var(--forest); transform-origin: left;
+  animation: rule-draw 420ms var(--ease) 80ms both;
+}
+@keyframes rule-draw { from { transform: scaleX(0); } to { transform: scaleX(1); } }
+
+details[open] summary { color: var(--forest-deep); }
+.workspace-nav a:focus-visible, .button:focus-visible { outline-offset: 3px; }
+
+@media (prefers-reduced-motion: reduce) {
+  .scroll-progress { display: none; }
+  .stat-value, .page-head h2::after, .notice, .error-notice { animation: none; }
 }
