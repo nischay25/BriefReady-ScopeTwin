@@ -13,6 +13,7 @@ import { ScopeImpact } from './ScopeImpact'
 import { ScopeChanges } from './ScopeChanges'
 import { Textarea } from './ui/textarea'
 import { WorkspaceNav } from './WorkspaceNav'
+import { validatedRelationships } from '../relationships'
 
 const groups: RequirementStatus[] = ['Confirmed', 'Unclear', 'Missing']
 
@@ -57,10 +58,10 @@ function RequirementItem({ item }: { item: Requirement }) {
         <p className="unverified"><strong>Unverified candidate</strong> {item.review_candidate}</p>
       )}
       {item.evidence.length > 0 && (
-        <div className="evidence">
-          <p className="evidence-label" aria-hidden="true">Source</p>
+        <details className="evidence requirement-evidence" open>
+          <summary className="evidence-label">Source evidence</summary>
           {item.evidence.map(({ quote }, index) => <blockquote key={index}>{quote}</blockquote>)}
-        </div>
+        </details>
       )}
     </li>
   )
@@ -113,6 +114,13 @@ export function Results({
   const comparison = scope?.result.comparison
   const selected = effective.records.find((item) => item.comparison.decision_id === comparison?.decision_id)
   const checkedDeliverables = deliverables.filter(({ id }) => checkedIds.includes(id)).length
+  const relationships = validatedRelationships(brief)
+  const conflicts = relationships.filter((link) => link.type === 'contradicts').length
+  const nextAction = mergeRequired ? ['#brief', 'Review changes before sharing', 'Reconcile the latest scope with your edited brief.']
+    : effective.open.length && !scope ? ['#scope-twin', 'Compare an open decision', 'See how different client answers change what the team would build.']
+    : effective.open.length ? ['#questions-title', 'Review the remaining questions', 'Start with the answers that can clarify the most work.']
+    : !scopeVersions.length && (counts.Confirmed || effective.accepted.length) ? ['#scope-changes', 'Save the current scope', 'Keep a baseline so revisions are easy to compare.']
+    : ['#brief', 'Review the project brief', 'Check the source and your edits before sharing.']
 
   return (
     <div className="workspace-layout" data-sidebar-collapsed={sidebarCollapsed}>
@@ -171,6 +179,20 @@ export function Results({
             </div>
           </div>
 
+          <section className="overview-next" aria-labelledby="overview-next-title">
+            <div>
+              <p className="eyebrow">Suggested next step</p>
+              <h3 id="overview-next-title">{nextAction[1]}</h3>
+              <p className="muted">{nextAction[2]}</p>
+            </div>
+            <a className="button primary" href={nextAction[0]}>Go to next step <span aria-hidden="true">→</span></a>
+          </section>
+          <div className="overview-links" aria-label="Evidence and scope summary" role="group">
+            <a href="#relationships-title"><strong>{relationships.length - conflicts}</strong> dependency or prerequisite links</a>
+            <a href="#relationships-title"><strong>{conflicts}</strong> conflicts to review</a>
+            <a href="#deliverables-title"><strong>{deliverables.length}</strong> confirmed deliverables</a>
+          </div>
+
           <div className="overview-grid">
             <div className="overview-stack">
               <section className="card feature-card" aria-labelledby="compare-workflows">
@@ -180,7 +202,7 @@ export function Results({
                   Explore how an open decision changes what you would build. Both readings stay
                   hypothetical until the client confirms one.
                 </p>
-                <a className="button primary view-link" href="#scope-twin">Open ScopeTwin</a>
+                <a className="button secondary view-link" href="#scope-twin">Open ScopeTwin</a>
               </section>
 
               <section className="card panel-content" aria-labelledby="open-decisions">

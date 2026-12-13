@@ -212,6 +212,7 @@ export function ScopeTwin({ brief, state, weights, onChange }: {
   onChange: (update: (scope?: ScopeState) => ScopeState, scopeChanged?: boolean) => void
 }) {
   const [loading, setLoading] = useState(false)
+  const [compactPreview, setCompactPreview] = useState(false)
   const slow = useSlowOperation(loading)
   const [error, setError] = useState('')
   const controller = useRef<AbortController | null>(null)
@@ -407,7 +408,14 @@ export function ScopeTwin({ brief, state, weights, onChange }: {
             </div>
           </div>
 
-          <div className="twin-grid">
+          <div className="twin-comparison-toolbar" role="group" aria-label="Preview layout">
+            <span className="muted">Preview width</span>
+            <button type="button" className="button secondary small" aria-pressed={!compactPreview}
+              onClick={() => setCompactPreview(false)}>Wide</button>
+            <button type="button" className="button secondary small" aria-pressed={compactPreview}
+              onClick={() => setCompactPreview(true)}>Compact</button>
+          </div>
+          <div className="twin-grid" data-compact={compactPreview}>
             <Option letter="A" option={pair.options[0]} recorded={recorded} />
             <Option letter="B" option={pair.options[1]} recorded={recorded} />
           </div>

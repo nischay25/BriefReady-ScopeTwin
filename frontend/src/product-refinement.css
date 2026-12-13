@@ -1,0 +1,80 @@
+:root {
+  --motion-micro: 150ms;
+  --motion-control: 220ms;
+  --motion-view: 280ms;
+  --motion-decision: 340ms;
+  --scope-canvas: #f0f4ef;
+  --scope-line: #8ba696;
+}
+
+.intro { display: grid; align-items: center; gap: var(--s4); }
+.intro-copy { min-width: 0; animation: view-in var(--motion-view) var(--ease) both; }
+.scope-illustration {
+  align-self: center; width: 100%; max-width: 440px; margin: 0;
+  border: 1px solid var(--line); border-radius: var(--radius-lg); background: var(--scope-canvas);
+  animation: view-in var(--motion-decision) var(--ease) 45ms both;
+}
+.scope-illustration svg { display: block; width: 100%; height: auto; }
+.scope-illustration text { fill: var(--ink); font-family: var(--sans); font-size: 12px; font-weight: 680; }
+.scope-illustration .illustration-detail { font-size: 9px; font-weight: 500; }
+.scope-illustration .illustration-links { stroke: var(--scope-line); }
+.illustration-source, .illustration-option { fill: var(--paper); stroke: var(--scope-line); }
+.illustration-result { fill: var(--forest); }
+.scope-illustration .illustration-result-label { fill: #fff; }
+
+.overview-next {
+  display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap;
+  gap: var(--s3) var(--s5); padding: var(--s4) var(--s5);
+  background: var(--scope-canvas); border: 1px solid var(--line); border-radius: var(--radius);
+}
+.overview-next h3 { margin-block: 3px; font-weight: 690; }
+.overview-links {
+  display: flex; flex-wrap: wrap; gap: var(--s2) var(--s5);
+  padding-block: var(--s3); margin-bottom: var(--s2); font-size: .85rem;
+}
+.overview-links a { color: var(--ink-soft); text-underline-offset: 3px; }
+.overview-links strong { color: var(--forest); }
+.requirement-evidence summary { width: fit-content; cursor: pointer; color: var(--forest); }
+.requirement-evidence summary::marker { color: var(--forest); }
+.requirement-evidence[open] blockquote { animation: fade-in var(--motion-control) var(--ease) both; }
+
+.twin-comparison-toolbar {
+  display: flex; flex-wrap: wrap; align-items: center; gap: var(--s2); margin-block: var(--s4) var(--s3);
+}
+.twin-comparison-toolbar button[aria-pressed="true"] { border-color: var(--forest); background: var(--forest-soft); }
+.twin-option { position: relative; padding: clamp(12px, 1.7vw, 22px); }
+.twin-preview { background: var(--scope-canvas); overflow: hidden; }
+.twin-preview .preview-stack {
+  width: 100%; max-width: 100%; margin-inline: auto;
+  transition: width var(--motion-control) var(--ease);
+}
+.twin-grid[data-compact="true"] .preview-stack { width: 236px; }
+.twin-grid[data-compact="true"] .preview-surface { border-radius: 12px; }
+.twin-grid[data-compact="true"] .mini-slots { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.twin-option[data-outcome="rejected"] .preview-chrome { background: var(--ivory); }
+.twin-option[data-outcome="selected"] .twin-option-head .eyebrow { color: var(--forest-deep); }
+
+.requirement-comparison .change-columns > div {
+  padding: var(--s3); border: 1px solid var(--line); border-radius: 6px; background: var(--ivory);
+}
+.requirement-comparison[data-tone="confirmed"] .change-columns > div:last-child { background: var(--forest-soft); }
+.requirement-comparison[data-tone="conflict"] .change-columns > div:first-child { background: var(--error-soft); }
+.requirement-comparison[data-tone="modified"] .change-columns > div:last-child { background: #edf4f6; }
+.question-records-link { display: inline-block; margin-bottom: var(--s3); font-size: .85rem; }
+.ranked-question[data-blocking="true"] .rank-badge { background: var(--forest); color: white; }
+.draft-input { max-width: 86ch; margin-inline: auto; box-shadow: var(--shadow-sm); }
+.brief-writing { background: var(--ivory); }
+.brief-writing .draft-help { margin-bottom: var(--s4); }
+
+@media (min-width: 760px) {
+  .intro { grid-template-columns: minmax(0, 1.45fr) minmax(0, 1fr); gap: clamp(20px, 4vw, 54px); }
+  .scope-illustration { justify-self: end; }
+}
+
+@media (max-width: 600px) {
+  .intro { gap: var(--s3); }
+  .scope-illustration { max-width: 360px; }
+  .overview-next { padding: var(--s3); }
+  .overview-next .button { width: 100%; }
+  .overview-links { gap: var(--s2) var(--s3); }
+}

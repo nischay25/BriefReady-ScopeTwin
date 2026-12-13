@@ -8,9 +8,13 @@ import { restoreScopeVersions, type ScopeVersion } from './scope-versions'
 export const SESSION_KEY = 'briefready:workspace:v1'
 export const REQUEST_LIMIT = 12_000
 
-export const exampleRequest = `Build a mobile-friendly registration site for our community art fair. Visitors should be able to submit a name and email address, and our team needs a downloadable CSV of registrations. The site must be ready by March 15. We'll provide the event copy and logo.
+export const exampleRequest = `Build a mobile-friendly booking site for our community workshops. Do not collect payments.
 
-The form should be quick and easy. We'd also like some kind of confirmation for people who register, but we're unsure whether that should be on the page or by email.`
+The booking form must collect the visitor’s name, email address, and chosen workshop session.
+The staff dashboard must display the booking records submitted through the booking form, including every field collected by the form.
+The downloadable attendance CSV must use the confirmed booking records from the staff dashboard.
+
+We haven’t decided whether the booking form should confirm a booking immediately or send it to staff for approval. The confirmation email must be sent only after the booking is confirmed. We’ll provide the workshop descriptions and logo.`
 
 export interface Workspace {
   request: string

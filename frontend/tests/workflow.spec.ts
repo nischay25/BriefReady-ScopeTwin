@@ -57,7 +57,9 @@ test.describe('browser workflow with mocked API responses', () => {
     await expect(page.getByText('12,001 / 12,000 characters')).toBeVisible()
     await expect(page.getByRole('button', { name: 'Analyze request' })).toBeDisabled()
     await page.getByRole('button', { name: 'Use example' }).click()
-    await expect(input).toHaveValue(/community art fair/)
+    await expect(input).toHaveValue(/staff dashboard must display the booking records submitted through the booking form/)
+    await expect(input).toHaveValue(/attendance CSV must use the confirmed booking records from the staff dashboard/)
+    await expect(input).toHaveValue(/confirm a booking immediately or send it to staff for approval/)
     await expect(page.getByRole('button', { name: 'Analyze request' })).toBeEnabled()
   })
 

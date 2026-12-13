@@ -1,5 +1,15 @@
 # Development log
 
+## Round 3 — Final design refinement
+
+Created local checkpoint `e6a6fa0` before editing. Added an SVG explanation
+of how a client request becomes agreed scope, an overview recommendation
+based on real workspace state, expandable source evidence, a compact
+ScopeTwin preview mode, semantic revision panels, and a constrained brief
+editing surface. The capture journey used mocked analysis, visited the
+dependency map, recorded a ScopeTwin decision, and saved and displayed the
+scope comparison. Backend and API behavior were unchanged.
+
 ## Round 3 — Client workspace polish
 
 Added a shared status strip for open decisions, saved versions and pending

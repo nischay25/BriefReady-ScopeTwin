@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react'
 import { requestAnalysis } from './api'
 import { Results } from './components/Results'
 import { ScopeTwin } from './components/ScopeTwin'
+import { ScopeIllustration } from './components/ScopeIllustration'
 import { effectiveScope } from './effective-scope'
 import { saveScopeVersion } from './scope-versions'
 import { recordedDecisions } from './scope'
@@ -233,10 +234,13 @@ export default function App() {
       <main className={section ? 'shell product-shell' : 'shell intake-shell'}>
         <div hidden={Boolean(section)} className="intake">
           <div className="intro">
+            <div className="intro-copy">
             <h1 id="request" tabIndex={-1}>Clarify the scope before you build.</h1>
             <p className="intro-description">
               Find ambiguous requirements, compare what they could mean, and agree with your client on what to build.
             </p>
+            </div>
+            <ScopeIllustration />
           </div>
 
           <form className="card request-panel" aria-busy={busy} onSubmit={(event) => void submit(event)}>

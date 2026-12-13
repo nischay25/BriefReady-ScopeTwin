@@ -36,7 +36,7 @@ function VersionDiff({ baseline, revised }: { baseline: ScopeVersion; revised: S
 
   function renderRequirement({ type, before, after, candidates, reasons }: typeof diff.changes[number]) {
     return (
-      <article className="change-row" key={JSON.stringify([type, before?.id, after?.id])}>
+      <article className="change-row requirement-comparison" data-tone={changeTone[type]} key={JSON.stringify([type, before?.id, after?.id])}>
         <div className="change-row-head">
           <span className="tag" data-tone={changeTone[type]}>{type}</span>
           <p className="muted">{reasons.join(' ')}</p>

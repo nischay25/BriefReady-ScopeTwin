@@ -17,7 +17,7 @@ export function QuestionEngine({ brief, scope, weights, onWeight, clientDecision
 
   function renderQuestion(item: RankedQuestion, index: number) {
     return (
-      <li key={item.id} className="ranked-question">
+      <li key={item.id} className="ranked-question" data-blocking={item.blockerBonus > 0}>
         <span className="rank-badge" aria-hidden="true">{index + 1}</span>
         <div className="question-body">
           <div className="question-heading">
@@ -66,6 +66,7 @@ export function QuestionEngine({ brief, scope, weights, onWeight, clientDecision
           client-confirmed {clientDecisions === 1 ? 'decision' : 'decisions'}.
         </p>
       )}
+      {clientDecisions > 0 && <a className="question-records-link" href="#scope-twin">Review or revise recorded client decisions</a>}
 
       {decisions.length > 0 && (
         <details className="decision-weights">
