@@ -1,5 +1,9 @@
 # AI assistance
 
+Codex adapted the parallel ZIP's relationship exploration and revision-review
+ideas for the workspace's existing analysis, question ranking, and version
+history. Codex added browser regression coverage for both flows.
+
 ## Round 3 Phase 4
 
 Codex traced an observed ScopeTwin evidence-reference failure, added the

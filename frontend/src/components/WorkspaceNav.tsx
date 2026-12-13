@@ -1,4 +1,4 @@
-import type { KeyboardEvent, ReactNode } from 'react'
+import { useEffect, useRef, type KeyboardEvent, type ReactNode } from 'react'
 import type { Brief } from '../brief.generated'
 import { workspaceLinks, type WorkspaceSection } from '../workspace-navigation'
 
@@ -28,6 +28,9 @@ const icons: Record<WorkspaceSection, ReactNode> = {
       <path d="M5 3.5h8l2.5 2.5v10.5H5z" />
       <path d="M7.5 8h5M7.5 11h5M7.5 14h3" />
     </svg>
+  ),
+  'relationships-title': (
+    <svg {...iconProps}><circle cx="5" cy="10" r="2.5" /><circle cx="15" cy="5" r="2.5" /><circle cx="15" cy="15" r="2.5" /><path d="m7.3 9 5.4-3m-5.4 5 5.4 3" /></svg>
   ),
   'scope-twin': (
     <svg {...iconProps}>
@@ -62,16 +65,6 @@ const icons: Record<WorkspaceSection, ReactNode> = {
   ),
 }
 
-const captions: Record<WorkspaceSection, string> = {
-  overview: 'Summary and checklist',
-  review: 'Evidence and classification',
-  'scope-twin': 'Workflows side by side',
-  'scope-impact-title': 'Component comparison',
-  'scope-changes': 'Compare saved versions',
-  'questions-title': 'Ranked by coverage',
-  brief: 'Edit and export',
-}
-
 function nextFocus(event: KeyboardEvent<HTMLElement>) {
   const links = Array.from(event.currentTarget.querySelectorAll<HTMLAnchorElement>('a[data-section]'))
   const current = links.indexOf(document.activeElement as HTMLAnchorElement)
@@ -86,12 +79,25 @@ function nextFocus(event: KeyboardEvent<HTMLElement>) {
   links[next]?.focus()
 }
 
-export function WorkspaceNav({ section, brief, checkedIds, deliverableIds }: {
+export function WorkspaceNav({ section, brief, checkedIds, deliverableIds, collapsed, onToggle }: {
   section: WorkspaceSection
   brief: Brief
   checkedIds: string[]
   deliverableIds: string[]
+  collapsed: boolean
+  onToggle: () => void
 }) {
+  const navRef = useRef<HTMLElement>(null)
+  useEffect(() => {
+    const nav = navRef.current
+    const active = nav?.querySelector('[aria-current="page"]')
+    if (!nav || !active || nav.scrollWidth <= nav.clientWidth) return
+    const item = active.getBoundingClientRect()
+    const viewport = nav.getBoundingClientRect()
+    if (item.left < viewport.left) nav.scrollLeft -= viewport.left - item.left + 4
+    else if (item.right > viewport.right) nav.scrollLeft += item.right - viewport.right + 4
+  }, [section])
+
   const counts = { Confirmed: 0, Unclear: 0, Missing: 0 }
   for (const requirement of brief.requirements) counts[requirement.status] += 1
   const checked = deliverableIds.filter((id) => checkedIds.includes(id)).length
@@ -100,24 +106,29 @@ export function WorkspaceNav({ section, brief, checkedIds, deliverableIds }: {
     <aside className="workspace-sidebar" aria-label="Workspace sidebar">
       <div className="sidebar-head">
         <p className="eyebrow">Analysis workspace</p>
+        <button type="button" className="sidebar-toggle" onClick={onToggle}
+          aria-label={collapsed ? 'Expand sidebar' : 'Collapse sidebar'}
+          title={collapsed ? 'Expand sidebar' : 'Collapse sidebar'}
+          aria-expanded={!collapsed} aria-controls="workspace-review-status">
+          <svg {...iconProps}><rect x="2.5" y="4" width="15" height="12" rx="2" /><path d="M7.5 4v12" /></svg>
+        </button>
       </div>
-      <nav className="workspace-nav" aria-label="Analysis workspace" onKeyDown={nextFocus}>
+      <nav ref={navRef} className="workspace-nav" aria-label="Analysis workspace" onKeyDown={nextFocus}>
         {workspaceLinks.map(([id, title]) => (
           <a
             key={id}
             href={`#${id}`}
             data-section={id}
+            title={collapsed ? title : undefined}
+            aria-label={title}
             aria-current={section === id ? 'page' : undefined}
           >
             <span className="nav-icon" aria-hidden="true">{icons[id]}</span>
-            <span className="nav-text">
-              <span className="nav-title">{title}</span>
-              <span className="nav-caption" aria-hidden="true">{captions[id]}</span>
-            </span>
+            <span className="nav-title" aria-hidden="true">{title}</span>
           </a>
         ))}
       </nav>
-      <nav className="sidebar-summary" aria-label="Review status">
+      <section className="sidebar-summary" id="workspace-review-status" aria-label="Review status">
         <p className="eyebrow">Review status</p>
         <div className="summary-row" data-tone="confirmed">
           <span className="status-dot" aria-hidden="true" />
@@ -146,8 +157,7 @@ export function WorkspaceNav({ section, brief, checkedIds, deliverableIds }: {
             />
           </span>
         </div>
-        <p className="sidebar-hint">Use ↑ and ↓ to move between sections.</p>
-      </nav>
+      </section>
     </aside>
   )
 }

@@ -16,9 +16,9 @@ import {
 const formatter = new Intl.NumberFormat('en-US')
 
 const intakePoints = [
-  { title: 'Evidence-locked requirements', detail: 'Every confirmed item quotes the request word for word.' },
-  { title: 'ScopeTwin simulations', detail: 'Two plausible readings of one ambiguity, compared side by side.' },
-  { title: 'Minimum question set', detail: 'The fewest questions that resolve the most open decisions.' },
+  { title: 'Review the evidence', detail: 'See what the request confirms and what still needs a decision.' },
+  { title: 'Compare interpretations', detail: 'See how an open decision changes the workflow and technical scope.' },
+  { title: 'Agree on the brief', detail: 'Record the client’s answers and update the scope.' },
 ]
 
 function currentView(): WorkspaceSection | 'request' | null {
@@ -214,7 +214,7 @@ export default function App() {
       <header className="site-header">
         <div className={`shell ${section ? 'product-shell' : 'intake-shell'} header-inner`}>
           <a className="wordmark" href="#request">
-            <span className="brand-mark" aria-hidden="true" />
+            <img className="brand-mark" src="/briefready.svg" alt="" width="28" height="28" />
             <span className="wordmark-name">BriefReady</span>
             <span className="wordmark-sub" aria-hidden="true">ScopeTwin</span>
           </a>
@@ -233,11 +233,9 @@ export default function App() {
       <main className={section ? 'shell product-shell' : 'shell intake-shell'}>
         <div hidden={Boolean(section)} className="intake">
           <div className="intro">
-            <p className="eyebrow">Project intake</p>
-            <h1 id="request" tabIndex={-1}>Create a project brief</h1>
+            <h1 id="request" tabIndex={-1}>Clarify the scope before you build.</h1>
             <p className="intro-description">
-              Paste a client request to identify confirmed requirements, open decisions, and
-              questions for your next conversation.
+              Find ambiguous requirements, compare what they could mean, and agree with your client on what to build.
             </p>
           </div>
 
@@ -295,9 +293,9 @@ export default function App() {
           </form>
           {notice && <p className="notice" role="status">{notice}</p>}
 
-          <section className="intake-notes" aria-label="What BriefReady produces">
-            <p className="eyebrow">What you get</p>
-            <ul>
+          <section className="intake-notes" data-running={busy} aria-labelledby="intake-workflow">
+            <h2 id="intake-workflow">From request to brief</h2>
+            <ol>
               {intakePoints.map((point, index) => (
                 <li key={point.title}>
                   <span className="intake-num" aria-hidden="true">{index + 1}</span>
@@ -307,7 +305,7 @@ export default function App() {
                   </div>
                 </li>
               ))}
-            </ul>
+            </ol>
           </section>
 
           {workspace.storageReadFailed && <p className="notice" role="alert">This tab’s saved session could not be read. It is kept until a new analysis succeeds or you clear the session. Keep this tab open while editing.</p>}

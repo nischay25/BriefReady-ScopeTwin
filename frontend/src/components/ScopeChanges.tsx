@@ -1,8 +1,14 @@
 import { useState } from 'react'
-import type { Requirement } from '../brief.generated'
+import type { Brief, Requirement } from '../brief.generated'
+import type { ScopeState } from '../scope'
 import { impactCategories } from '../impact'
 import { compareScopeVersions, requirementChangeTypes, type ManualPair } from '../scope-change'
 import { MAX_SCOPE_VERSIONS, normalizeScopeText, type ScopeVersion } from '../scope-versions'
+
+const changeTone = {
+  Added: 'confirmed', Removed: 'conflict', Modified: 'modified',
+  'Uncertain match': 'unclear', Unchanged: 'neutral',
+} as const
 
 function RequirementSide({ item }: { item?: Requirement }) {
   if (!item) return <p className="muted">No paired requirement.</p>
@@ -26,18 +32,53 @@ function VersionDiff({ baseline, revised }: { baseline: ScopeVersion; revised: S
   const expansion = diff.changes.filter((item) => item.after && !addedOutput.has(normalizeScopeText(item.after.description)) &&
     (item.type === 'Added' || (item.type === 'Modified' && item.before?.status !== 'Confirmed' && item.after.status === 'Confirmed')))
   const additionalWork = diff.technical?.rows.filter((item) => item.change !== 'Removed') ?? []
+  const unchanged = diff.changes.filter((item) => item.type === 'Unchanged')
+
+  function renderRequirement({ type, before, after, candidates, reasons }: typeof diff.changes[number]) {
+    return (
+      <article className="change-row" key={JSON.stringify([type, before?.id, after?.id])}>
+        <div className="change-row-head">
+          <span className="tag" data-tone={changeTone[type]}>{type}</span>
+          <p className="muted">{reasons.join(' ')}</p>
+        </div>
+        <div className="change-columns">
+          <div><p className="eyebrow">Baseline</p><RequirementSide item={before} /></div>
+          <div>
+            <p className="eyebrow">Revised</p>
+            {candidates?.length && before ? (
+              <>
+                <ul className="change-candidates">
+                  {candidates.map((item) => <li key={item.id}><RequirementSide item={item} /></li>)}
+                </ul>
+                <label className="change-field">Pair with {before.description} for this comparison
+                  <select value="" onChange={(event) => {
+                    const id = event.target.value
+                    if (id) setPairs((previous) => [...previous, [before.id, id]])
+                  }}>
+                    <option value="">Leave match uncertain</option>
+                    {candidates.map((item) => <option key={item.id} value={item.id}>{item.description} · {item.id}</option>)}
+                  </select>
+                </label>
+              </>
+            ) : <RequirementSide item={after} />}
+          </div>
+        </div>
+      </article>
+    )
+  }
+
   return (
     <div className="scope-diff" aria-live="polite">
       <div className="stat-grid change-summary" aria-label="Requirement change counts">
         {requirementChangeTypes.map((type) => (
-          <div className="stat" key={type} data-tone={type === 'Added' ? 'confirmed' : type === 'Uncertain match' ? 'unclear' : 'neutral'}>
+          <div className="stat" key={type} data-tone={changeTone[type]}>
             <span className="stat-value">{diff.changes.filter((item) => item.type === type).length}</span>
             <span className="stat-label">{type}</span>
           </div>
         ))}
       </div>
       {expansion.length + diff.addedDeliverables.length + diff.pending.length + additionalWork.length > 0 && (
-        <section className="notice" aria-labelledby="expansion-title">
+        <section className="notice" data-tone="unclear" aria-labelledby="expansion-title">
           <h3 id="expansion-title">Potential scope expansion</h3>
           <p>Review these changes against the agreed baseline before committing to additional work.</p>
           <ul className="decision-list">
@@ -64,36 +105,13 @@ function VersionDiff({ baseline, revised }: { baseline: ScopeVersion; revised: S
         </div>
         <p className="muted">Match by stable ID or unique wording or evidence within the same requirement type. Manual pairings apply to this comparison only.</p>
         {diff.changes.length === 0 && <p className="muted">Neither version contains requirements.</p>}
-        {diff.changes.map(({ type, before, after, candidates, reasons }) => (
-          <article className="change-row" key={JSON.stringify([type, before?.id, after?.id])}>
-            <div className="change-row-head">
-              <span className="tag" data-tone={type === 'Uncertain match' ? 'unclear' : undefined}>{type}</span>
-              <p className="muted">{reasons.join(' ')}</p>
-            </div>
-            <div className="change-columns">
-              <div><p className="eyebrow">Baseline</p><RequirementSide item={before} /></div>
-              <div>
-                <p className="eyebrow">Revised</p>
-                {candidates?.length && before ? (
-                  <>
-                    <ul className="change-candidates">
-                      {candidates.map((item) => <li key={item.id}><RequirementSide item={item} /></li>)}
-                    </ul>
-                    <label className="change-field">Pair with {before.description} for this comparison
-                      <select value="" onChange={(event) => {
-                        const id = event.target.value
-                        if (id) setPairs((previous) => [...previous, [before.id, id]])
-                      }}>
-                        <option value="">Leave match uncertain</option>
-                        {candidates.map((item) => <option key={item.id} value={item.id}>{item.description} · {item.id}</option>)}
-                      </select>
-                    </label>
-                  </>
-                ) : <RequirementSide item={after} />}
-              </div>
-            </div>
-          </article>
-        ))}
+        {diff.changes.filter((item) => item.type !== 'Unchanged').map(renderRequirement)}
+        {unchanged.length > 0 && (
+          <details className="decision-weights">
+            <summary>{unchanged.length} unchanged {unchanged.length === 1 ? 'requirement' : 'requirements'}</summary>
+            {unchanged.map(renderRequirement)}
+          </details>
+        )}
       </section>
       <section className="card panel-content" aria-labelledby="tech-diff">
         <h3 id="tech-diff">Technical changes and deliverables</h3>
@@ -126,6 +144,20 @@ function VersionDiff({ baseline, revised }: { baseline: ScopeVersion; revised: S
       </section>
       <section className="card panel-content" aria-labelledby="dependency-diff">
         <h3 id="dependency-diff">Relevant dependencies and prerequisites</h3>
+        {!!diff.relationshipChanges.length && (
+          <ul className="change-list" aria-label="Relationship changes">
+            {diff.relationshipChanges.map(({ key, change, link, source, target }) => (
+              <li key={key} className="change-row">
+                <span className="tag" data-tone={change === 'Added' ? 'confirmed' : 'conflict'}>{change} link</span>
+                <p><strong>{source}</strong> {link.type === 'contradicts'
+                  ? link.certainty === 'potential' ? 'may conflict with' : 'conflicts with'
+                  : 'requires'} <strong>{target}</strong></p>
+                <blockquote>{link.source_evidence.quote}</blockquote>
+                {link.target_evidence && <blockquote>{link.target_evidence.quote}</blockquote>}
+              </li>
+            ))}
+          </ul>
+        )}
         {diff.dependencies.length ? (
           <ul className="change-list">{diff.dependencies.map(({ link, source, target, version }, index) => (
             <li className="change-row" key={index}>
@@ -142,8 +174,10 @@ function VersionDiff({ baseline, revised }: { baseline: ScopeVersion; revised: S
 
 const dateLabel = (value: string) => new Date(value).toLocaleString()
 
-export function ScopeChanges({ versions, currentVersion, notice, saveDisabled, storageBlocked, onSave }: {
+export function ScopeChanges({ versions, brief, scope, currentVersion, notice, saveDisabled, storageBlocked, onSave }: {
   versions: readonly ScopeVersion[]
+  brief: Brief
+  scope?: ScopeState
   currentVersion?: number
   notice?: string
   saveDisabled: boolean
@@ -152,9 +186,11 @@ export function ScopeChanges({ versions, currentVersion, notice, saveDisabled, s
 }) {
   const [baselineNumber, setBaseline] = useState<number>()
   const [revisedNumber, setRevised] = useState<number>()
+  const [preview, setPreview] = useState(false)
   const baseline = versions.find((v) => v.number === baselineNumber) ?? versions[0]
   const revised = versions.find((v) => v.number === revisedNumber) ?? (versions.length > 1
     ? versions.find((v) => v.number === currentVersion) ?? versions.at(-1) : undefined)
+  const comparison = preview ? { brief, scope, number: 0, savedAt: '' } : revised
   return (
     <section className="scope-changes" aria-labelledby="scope-changes">
       <header className="page-head">
@@ -165,6 +201,10 @@ export function ScopeChanges({ versions, currentVersion, notice, saveDisabled, s
       <section className="card panel-content" aria-labelledby="version-history">
         <div className="card-head version-head">
           <h3 id="version-history">Version history</h3>
+          {baseline && <button className="button secondary" type="button" aria-pressed={preview}
+            onClick={() => setPreview((current) => !current)}>
+            {preview ? 'Return to saved versions' : 'Preview current scope'}
+          </button>}
           <button className="button primary" disabled={saveDisabled} type="button" onClick={onSave}>
             {versions.length ? 'Save current scope version' : 'Save confirmed baseline'}
           </button>
@@ -174,8 +214,9 @@ export function ScopeChanges({ versions, currentVersion, notice, saveDisabled, s
         {storageBlocked && <p className="notice" role="alert">Session Storage could not save the latest changes. Keep this tab open to retain the current workspace.</p>}
         {baseline ? (
           <>
-            <ol className="decision-list">{versions.map((v) => <li key={v.number}>
-              Version {v.number}{v.number === 1 ? ' · Original baseline' : ''} · <time dateTime={v.savedAt}>{dateLabel(v.savedAt)}</time>
+            <ol className="version-timeline">{versions.map((v) => <li key={v.number} data-current={v.number === currentVersion}>
+              <strong>Version {v.number}{v.number === 1 ? ' · Original baseline' : ''}</strong>
+              <time dateTime={v.savedAt}>{dateLabel(v.savedAt)}</time>
             </li>)}</ol>
             <div className="change-columns">
               <label className="change-field">Baseline version
@@ -184,17 +225,18 @@ export function ScopeChanges({ versions, currentVersion, notice, saveDisabled, s
                 </select>
               </label>
               <label className="change-field">Revised version
-                <select value={revised?.number ?? ''} onChange={(event) => setRevised(Number(event.target.value))}>
+                <select value={revised?.number ?? ''} disabled={preview} onChange={(event) => setRevised(Number(event.target.value))}>
                   {!revised && <option disabled value="">Save or choose a revised version</option>}
                   {versions.map((v) => <option key={v.number} value={v.number}>Version {v.number}</option>)}
                 </select>
               </label>
             </div>
-            {!revised && <p className="muted">Analyze a revised request or save the scope again after a recorded decision to compare changes.</p>}
+            {preview ? <p className="notice" role="status">Previewing the current workspace against the selected baseline. Save the current scope to keep it as a version.</p>
+              : !revised && <p className="muted">Preview your current scope or save a revised version to compare changes.</p>}
           </>
         ) : <p className="empty-inline">No baseline saved. Save your current confirmed scope to start tracking changes.</p>}
       </section>
-      {baseline && revised && <VersionDiff key={`${baseline.number}:${revised.number}`} baseline={baseline} revised={revised} />}
+      {baseline && comparison && <VersionDiff key={`${baseline.number}:${comparison.number}`} baseline={baseline} revised={comparison} />}
     </section>
   )
 }

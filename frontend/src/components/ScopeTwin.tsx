@@ -123,7 +123,7 @@ function ClientDecision({ state, recorded, onChoose, onRecord, onUndo }: {
       <div className="card-head">
         <div>
           <p className="eyebrow">Client check</p>
-          <h3>Record the client’s decision</h3>
+          <h3 id="client-clarification" tabIndex={-1}>Record the client’s decision</h3>
         </div>
       </div>
       {(!recorded || editing) && <><fieldset>
@@ -169,9 +169,12 @@ function ClientDecision({ state, recorded, onChoose, onRecord, onUndo }: {
         </>
       )}</>}
       {recorded && (
-        <div className="notice recorded-notice" role="status">
+        <div className="notice recorded-notice" key={recorded.recordedAt}>
+          <div role="status">
           <strong>Client clarification recorded</strong>
           <p>{choices[recorded.choice]}</p>
+          {recorded.optionId && <p>Active scope, deliverables and remaining questions updated.</p>}
+          </div>
           <p className="twin-note">{recorded.note}</p>
           <time dateTime={recorded.recordedAt}>{new Date(recorded.recordedAt).toLocaleString()}</time>
           <p>This record is linked to the decision and source above. Unchecked deliverables stay outside the active checklist.</p>
@@ -284,12 +287,10 @@ export function ScopeTwin({ brief, state, weights, onChange }: {
     <section className="scope-twin" aria-labelledby="scope-twin">
       <header className="twin-hero">
         <div className="twin-hero-copy">
-          <p className="eyebrow">Flagship simulation</p>
+          <p className="eyebrow">Interpretation comparison</p>
           <h2 id="scope-twin" tabIndex={-1}>ScopeTwin</h2>
           <p className="page-lede">
-            Two plausible readings of one ambiguous decision, simulated side by side. Each
-            interpretation declares its assumptions and shows the workflow it would create.
-            A workflow enters active scope only after you record the client’s decision.
+            Compare how two interpretations change the workflow. Record the client’s choice to update active scope.
           </p>
         </div>
         {!state && (
@@ -297,6 +298,10 @@ export function ScopeTwin({ brief, state, weights, onChange }: {
             {loading ? 'Comparing workflows…' : error ? 'Retry comparison' : 'Compare possible workflows'}
           </button>
         )}
+        {pair && <button className="button secondary twin-cta" type="button"
+          onClick={() => document.getElementById('client-clarification')?.focus()}>
+          {recorded ? 'Review client clarification' : 'Record a client decision'}
+        </button>}
       </header>
       {(conflicts.length > 0 || optionWarnings.length > 0) && (
         <aside className="notice" aria-label="Possible scope conflicts">

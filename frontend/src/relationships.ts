@@ -65,3 +65,25 @@ export function dependencyIndex(links: RequirementRelationship[]) {
     .filter((target) => target !== id && !reachable.get(target)?.has(id))
   return { cyclic, downstream }
 }
+
+export function downstreamPaths(links: RequirementRelationship[], start: string) {
+  const byPrerequisite = new Map<string, RequirementRelationship[]>()
+  for (const link of links) {
+    if (link.type === 'contradicts') continue
+    const edges = byPrerequisite.get(link.target_requirement_id) ?? []
+    edges.push(link)
+    byPrerequisite.set(link.target_requirement_id, edges)
+  }
+  const paths = new Map<string, RequirementRelationship[]>([[start, []]])
+  const queue = [start]
+  for (const id of queue) {
+    for (const link of byPrerequisite.get(id) ?? []) {
+      const next = link.source_requirement_id
+      if (paths.has(next)) continue
+      paths.set(next, [...paths.get(id)!, link])
+      queue.push(next)
+    }
+  }
+  paths.delete(start)
+  return paths
+}

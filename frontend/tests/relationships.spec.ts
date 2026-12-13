@@ -1,7 +1,7 @@
 import { expect, test } from '@playwright/test'
 import type { Brief, RequirementRelationship } from '../src/brief.generated'
 import { rankQuestions } from '../src/questions'
-import { dependencyIndex, validatedRelationships } from '../src/relationships'
+import { dependencyIndex, downstreamPaths, validatedRelationships } from '../src/relationships'
 
 const lines = {
   approval: 'Staff approval rules must be decided.',
@@ -65,7 +65,28 @@ test('terminates a dependency cycle and skips circular priority points', () => {
   const { cyclic, downstream } = dependencyIndex(validatedRelationships(brief))
   expect([...cyclic].sort()).toEqual(['approval', 'queue'])
   expect(downstream('approval')).toEqual([])
+  expect([...downstreamPaths(validatedRelationships(brief), 'approval').keys()]).toEqual(['queue'])
   expect(rankQuestions(brief).ranking.every(({ blockerBonus }) => blockerBonus === 0)).toBe(true)
+})
+
+test('shows the exact evidence for each step in a downstream path', async ({ page }) => {
+  test.skip(process.env.RUN_LIVE_GEMINI === '1', 'Path rendering uses a mocked analysis')
+  const brief = fixture()
+  brief.relationships = [link('queue', 'approval'), link('receipt', 'queue')]
+  await page.route('**/api/health', (route) => route.fulfill({ json: { status: 'ok' } }))
+  await page.route('**/api/analyze', (route) => route.fulfill({ json: brief }))
+  await page.goto('/')
+  await page.getByRole('textbox', { name: 'Client request' }).fill(brief.original_request)
+  await page.getByRole('button', { name: 'Analyze request' }).click()
+  await page.getByRole('navigation', { name: 'Analysis workspace' }).getByRole('link', { name: 'Relationships', exact: true }).click()
+  const panel = page.getByRole('region', { name: 'Dependency map', exact: true })
+  await panel.getByLabel('Choose a requirement').selectOption('approval')
+  const path = panel.locator('details').filter({ has: page.locator('summary').filter({ hasText: /^receipt$/ }) })
+  await path.locator('summary').click()
+  await expect(path.getByText('approval → queue → receipt', { exact: true })).toBeVisible()
+  await expect(path.getByText(lines.queue, { exact: true }).first()).toBeVisible()
+  await expect(path.getByText(lines.receipt, { exact: true })).toBeVisible()
+  await expect(panel.getByText('What are the approval rules?', { exact: true })).toBeVisible()
 })
 
 test('shows relationship evidence and preserves the review after a failed re-analysis', async ({ page }) => {
@@ -96,6 +117,29 @@ test('shows relationship evidence and preserves the review after a failed re-ana
   await expect(panel.getByText(lines.hold, { exact: true })).toBeVisible()
   await expect(panel.getByText('Missing prerequisite', { exact: true })).toBeVisible()
   await expect(panel.getByText(/depend on each other/)).toBeVisible()
+  await nav.getByRole('link', { name: 'Relationships', exact: true }).click()
+  const explorer = page.getByRole('region', { name: 'Dependency map', exact: true })
+  const network = explorer.getByRole('region', { name: 'All connected requirements' })
+  await expect(network.getByRole('button')).toHaveCount(6)
+  await explorer.getByRole('button', { name: 'Conflicts only' }).click()
+  await expect(network.getByRole('button')).toHaveCount(2)
+  await network.getByRole('button', { name: 'immediate · Unclear' }).click()
+  await expect(explorer.getByLabel('Choose a requirement')).toHaveValue('immediate')
+  await explorer.getByRole('button', { name: 'Selected requirement', exact: true }).click()
+  await explorer.getByLabel('Choose a requirement').selectOption('immediate')
+  await expect(explorer.getByText(lines.immediate, { exact: true })).toBeVisible()
+  const graph = explorer.getByRole('group', { name: 'Visual dependency graph' })
+  await expect(graph.getByText(/Conflicts with/)).toBeVisible()
+  await graph.getByRole('button', { name: 'hold', exact: true }).click()
+  await expect(explorer.getByLabel('Choose a requirement')).toHaveValue('hold')
+  await expect(explorer.getByText(lines.hold, { exact: true })).toBeVisible()
+  await expect(explorer.getByRole('link', { name: 'Review client questions' })).toHaveAttribute('href', '#questions-title')
+  await page.setViewportSize({ width: 375, height: 812 })
+  await explorer.getByRole('button', { name: 'All connections' }).click()
+  await expect(network).toBeVisible()
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(375)
+  expect(attempt).toBe(1)
+  await page.setViewportSize({ width: 1280, height: 800 })
   await nav.getByRole('link', { name: 'Client Questions' }).click()
   await expect(page.getByText(/Priority boost \+1/)).toBeVisible()
   await page.getByRole('link', { name: 'Edit request' }).click()

@@ -1,5 +1,55 @@
 # Development log
 
+## Round 3 — Client workspace polish
+
+Added a shared status strip for open decisions, saved versions and pending
+brief reconciliation. The links follow the existing workspace navigation.
+Narrow layouts reveal the selected navigation item. Motion responds to actual
+analysis, saved version, and graph selection state using CSS and the existing
+reduced-motion rule. No new rendering dependency or Gemini calls were added.
+
+## Round 3 — Submission workflow validation
+
+Added expandable downstream paths to Relationships. The path uses the
+shortest validated route, shows the client evidence for every step, and
+excludes conflicts from dependency traversal. The existing cycle warnings
+remain visible. Opening a path uses no additional Gemini requests.
+
+One live synthetic workshop request returned HTTP 200 for analysis and
+ScopeTwin. The browser verified the recorded clarification, active impact,
+updated questions and brief, scope preview without saving, saved version
+comparison after refresh, and the 375px layout. Gemini returned two validated
+links that did not form a two-hop path. The exact two-hop path is tested
+with a deterministic browser fixture. No production verification was run.
+
+Verification returned 76 backend passes and two opt-in skips. The mocked
+frontend run returned 29 passes and one opt-in skip. The new evidence-path
+test passed on rerun after correcting its locator. Lint and the production
+build passed.
+
+## Round 3 — Relationship explorer and scope review
+
+December 13, 2026 IST. Added a dedicated relationship workspace inspired by the
+parallel ZIP implementation. The explorer reads the existing evidence-validated
+analysis, distinguishes direct links from possible downstream effects, and
+surfaces a relevant open question from the existing ranking. Scope Changes can
+preview the current workspace against a saved baseline without saving it and
+shows added and removed evidence-linked relationships after requirement matching.
+The same signed analysis and browser session remain in use, with no new Gemini
+requests or API endpoints for these views.
+
+Verification returned 76 backend passes with 2 opt-in live skips. Edge
+reported 28 passes and one opt-in live skip on the full run. One existing
+assertion matched the same question in two views. After scoping it to
+Client Questions, that test passed on rerun. Lint and production build
+passed, and port 5173 served the new component and proxied backend health.
+
+Added an interactive network overview after reviewing the ZIP demo recording.
+The overview uses evidence-linked requirements, highlights downstream work,
+and offers a conflict filter. The selected-requirement view retains the
+readable one-hop diagram and source evidence. Exploring either view is local
+and does not regenerate the analysis.
+
 ## Round 3 Phase 4 — Integration and recovery
 
 December 12, 2026 IST. ScopeTwin checks proposed and recorded alternatives

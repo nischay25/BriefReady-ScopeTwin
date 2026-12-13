@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react'
+import { useState, type ReactNode } from 'react'
 import type { Brief, Requirement, RequirementStatus, ReviewReason } from '../brief.generated'
 import type { DecisionWeights } from '../questions'
 import type { ScopeState } from '../scope'
@@ -8,6 +8,7 @@ import type { WorkspaceSection } from '../workspace-navigation'
 import { CopyButton } from './CopyButton'
 import { QuestionEngine } from './QuestionEngine'
 import { RequirementRelationships } from './RequirementRelationships'
+import { RelationshipExplorer } from './RelationshipExplorer'
 import { ScopeImpact } from './ScopeImpact'
 import { ScopeChanges } from './ScopeChanges'
 import { Textarea } from './ui/textarea'
@@ -96,6 +97,7 @@ export function Results({
   scopeTwin, scope, weights, onWeight, draftBusy, onSync, onReset, effective, mergeRequired, reviewScope,
   scopeVersions, scopeCurrentVersion, scopeVersionNotice, storageBlocked, onSaveScope,
 }: ResultsProps) {
+  const [sidebarCollapsed, setSidebarCollapsed] = useState(false)
   const deliverables = [...effective.source.map((item) => ({ ...item, attested: false })),
     ...effective.approved.map((item) => ({ ...item, attested: true }))]
   const unresolvedDeliverables = brief.requirements.filter(
@@ -113,14 +115,24 @@ export function Results({
   const checkedDeliverables = deliverables.filter(({ id }) => checkedIds.includes(id)).length
 
   return (
-    <div className="workspace-layout">
+    <div className="workspace-layout" data-sidebar-collapsed={sidebarCollapsed}>
       <WorkspaceNav
         section={section}
         brief={brief}
         checkedIds={checkedIds}
         deliverableIds={deliverables.map(({ id }) => id)}
+        collapsed={sidebarCollapsed}
+        onToggle={() => setSidebarCollapsed((collapsed) => !collapsed)}
       />
       <div className="workspace-main">
+        <div className="workspace-context" role="group" aria-label="Project status">
+          <a className="workspace-context-home" href="#overview">Project workspace</a>
+          <div className="workspace-context-links">
+            <a href="#questions-title"><strong>{effective.open.length}</strong> open {effective.open.length === 1 ? 'decision' : 'decisions'}</a>
+            <a href="#scope-changes"><strong>{scopeVersions.length}</strong> saved {scopeVersions.length === 1 ? 'version' : 'versions'}</a>
+            {mergeRequired && section !== 'brief' && <a className="workspace-context-review" href="#brief">Review brief update</a>}
+          </div>
+        </div>
         {requestChanged && (
           <p className="notice stale-review" role="status">
             This review reflects the last analyzed request. Analyze the current request to update it.
@@ -203,7 +215,7 @@ export function Results({
               {deliverables.length ? (
                 <ul className="checklist">
                   {deliverables.map(({ id, description, attested }) => (
-                    <li key={id}>
+                    <li key={id} data-client-approved={attested || undefined}>
                       <label className={checkedIds.includes(id) ? 'checked' : undefined}>
                         <input
                           type="checkbox"
@@ -277,9 +289,13 @@ export function Results({
               ))}
             </section>
           </div>
+          <a className="button secondary" href="#relationships-title">Explore relationships</a>
           <RequirementRelationships brief={brief} />
         </section>
 
+        <div className="workspace-view" hidden={section !== 'relationships-title'}>
+          <RelationshipExplorer brief={brief} scope={scope} weights={weights} />
+        </div>
         <div className="workspace-view" hidden={section !== 'scope-twin'}>{scopeTwin}</div>
 
         <div className="workspace-view" hidden={section !== 'scope-impact-title'}>
@@ -315,7 +331,7 @@ export function Results({
                 <ul className="decision-list">{effective.conflicts.map(({ key, message }) => <li key={key}>{message}</li>)}</ul>
               </aside>}
               {effective.accepted.map(({ record, option, points }) => (
-                <div className="unresolved-deliverables" key={record.comparison.decision_id}>
+                <div className="unresolved-deliverables active-impact-record" key={record.optionId}>
                   <h4>{option.title}</h4>
                   <p>{points} relative {points === 1 ? 'point' : 'points'} for this decision.</p>
                   <p className="muted">Linked decision: {brief.decisions.find((item) => item.id === record.comparison.decision_id)?.description}</p>
@@ -329,44 +345,25 @@ export function Results({
         </div>
 
         <div className="workspace-view" hidden={section !== 'scope-changes'}>
-          <ScopeChanges versions={scopeVersions} currentVersion={scopeCurrentVersion} notice={scopeVersionNotice} storageBlocked={storageBlocked}
+          <ScopeChanges versions={scopeVersions} brief={brief} scope={scope} currentVersion={scopeCurrentVersion} notice={scopeVersionNotice} storageBlocked={storageBlocked}
             saveDisabled={draftBusy} onSave={onSaveScope} />
         </div>
 
         <div className="workspace-view" hidden={section !== 'questions-title'}>
-          <QuestionEngine brief={brief} scope={scope} weights={weights} onWeight={onWeight} />
+          <QuestionEngine brief={brief} scope={scope} weights={weights} onWeight={onWeight}
+            clientDecisions={effective.accepted.length} />
         </div>
 
         <div className="workspace-view" hidden={section !== 'brief'}>
-          <div className="brief-layout">
-            <section className="card panel-content brief-editor" aria-labelledby="brief">
-              <div className="card-head draft-heading">
+            <section className="card brief-editor" aria-labelledby="brief">
+              <div className="card-head draft-heading panel-content">
                 <div>
                   <p className="eyebrow">Final deliverable</p>
                   <h2 id="brief" tabIndex={-1}>Project brief</h2>
                 </div>
                 {edited && <span className="tag" data-tone="unclear">Edited draft</span>}
               </div>
-              <label className="field-label" htmlFor="draft">Editable draft</label>
-              <p className="muted draft-help" id="draft-help">
-                Your edits stay in this draft. Review source quotations in Requirements.
-              </p>
-              <Textarea
-                id="draft"
-                className="draft-input"
-                aria-describedby="draft-help"
-                value={draft}
-                readOnly={draftBusy}
-                onChange={(event) => onEdit(event.target.value)}
-              />
-            </section>
-
-            <aside className="card panel-content brief-actions" aria-label="Brief actions">
-              <h3>Export and share</h3>
-              <p className="muted">
-                Copy the current draft with its latest reviewed scope. Manual edits are identified in the export.
-              </p>
-              <div className="action-stack">
+              <div className="brief-toolbar" role="group" aria-label="Brief actions">
                 <CopyButton label="Copy brief" text={draftForCopy} disabled={!draft.trim() || mergeRequired} primary />
                 <button className="button secondary" type="button" disabled={draftBusy || mergeRequired} onClick={() => onSync()}>
                   Update brief from review
@@ -381,7 +378,7 @@ export function Results({
                 </button>
               </div>
               {mergeRequired && (
-                <div className="notice" role="status">
+                <div className="notice merge-notice" data-tone="unclear" role="status">
                   <strong>Review and merge scope changes</strong>
                   <p>Keep your notes in the editor. Remove outdated scope wording before applying the latest generated summary.</p>
                   <pre className="source-text">{reviewScope}</pre>
@@ -390,17 +387,15 @@ export function Results({
                   </button>
                 </div>
               )}
-              <div className="brief-note">
-                <p className="eyebrow">Included sections</p>
-                <ul>
-                  <li>Confirmed requirements with source quotations</li>
-                  <li>Confirmed deliverables</li>
-                  <li>Open decisions and clarifications</li>
-                  <li>Prioritized clarification questions</li>
-                </ul>
+              <div className="brief-writing panel-content">
+                <label className="field-label" htmlFor="draft">Editable draft</label>
+                <p className="muted draft-help" id="draft-help">
+                  Edits are saved in this tab and identified in the export.
+                </p>
+                <Textarea id="draft" className="draft-input" aria-describedby="draft-help" value={draft}
+                  readOnly={draftBusy} onChange={(event) => onEdit(event.target.value)} />
               </div>
-            </aside>
-          </div>
+            </section>
         </div>
       </div>
     </div>

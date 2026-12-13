@@ -122,6 +122,23 @@ export function compareScopeVersions(baseline: ScopeVersion, revised: ScopeVersi
   }
   const dependencies = [...relevantLinks(baseline, oldChangedIds).map((item) => ({ ...item, version: 'Baseline' })),
     ...relevantLinks(revised, changedIds).map((item) => ({ ...item, version: 'Revised' }))]
-  return { changes, technical, scoreAvailable, addedDeliverables, removedDeliverables, pending, dependencies,
+  const linksByKey = (version: ScopeVersion, translate: boolean) => {
+    const requirements = new Map(version.brief.requirements.map(({ id, description }) => [id, description]))
+    return new Map(validatedRelationships(version.brief).map((link) => {
+      const ids = [link.source_requirement_id, link.target_requirement_id]
+      const keys = ids.map((id) => translate ? ['revised', aligned.get(id)] : ['revised', id])
+      if (translate) ids.forEach((id, index) => { if (!aligned.has(id)) keys[index] = ['baseline', id] })
+      if (link.type === 'contradicts') keys.sort((a, b) => JSON.stringify(a).localeCompare(JSON.stringify(b)))
+      const key = JSON.stringify([link.type, link.certainty, keys])
+      return [key, { link, source: requirements.get(ids[0]), target: requirements.get(ids[1]) }] as const
+    }))
+  }
+  const baselineLinks = linksByKey(baseline, true)
+  const revisedLinks = linksByKey(revised, false)
+  const relationshipChanges = [
+    ...[...revisedLinks].filter(([key]) => !baselineLinks.has(key)).map(([key, item]) => ({ ...item, key, change: 'Added' })),
+    ...[...baselineLinks].filter(([key]) => !revisedLinks.has(key)).map(([key, item]) => ({ ...item, key, change: 'Removed' })),
+  ]
+  return { changes, technical, scoreAvailable, addedDeliverables, removedDeliverables, pending, dependencies, relationshipChanges,
     availableComponents: { baseline: oldComponents.length, revised: newComponents.length } }
 }

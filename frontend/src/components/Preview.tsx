@@ -63,13 +63,12 @@ export function Preview({ component }: { component: PreviewComponent }) {
   return (
     <div className="preview-surface" data-preview={kind}>
       <div className="preview-chrome">
-        <span className="preview-dots" aria-hidden="true"><i /><i /><i /></span>
-        <span className="preview-tab">{label}</span>
+        <span className="preview-tab"><span className="preview-type-icon" aria-hidden="true" />{label}</span>
+        <span className="preview-window-icon" aria-hidden="true" />
       </div>
       <div className="preview-screen">
         <div className="preview-appbar">
           <span className="preview-appname">{component.title}</span>
-          <span className="preview-menubar" aria-hidden="true"><i /><i /><i /></span>
         </div>
         <View items={component.items} />
       </div>

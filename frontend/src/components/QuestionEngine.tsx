@@ -3,11 +3,12 @@ import { decisionWeight, MAX_DECISION_WEIGHT, QUESTION_BUDGET, rankQuestions, ty
 import type { ScopeState } from '../scope'
 import { CopyButton } from './CopyButton'
 
-export function QuestionEngine({ brief, scope, weights, onWeight }: {
+export function QuestionEngine({ brief, scope, weights, onWeight, clientDecisions }: {
   brief: Brief
   scope?: ScopeState
   weights: DecisionWeights
   onWeight: (id: string, weight: number | null) => void
+  clientDecisions: number
 }) {
   const { ranking, decisions } = rankQuestions(brief, weights, scope, brief.decisions.length)
   const descriptions = new Map(decisions.map((decision) => [decision.id, decision.description]))
@@ -59,6 +60,12 @@ export function QuestionEngine({ brief, scope, weights, onWeight }: {
         </div>
         <CopyButton label="Copy questions" text={copy} disabled={!ranking.length} />
       </header>
+      {clientDecisions > 0 && (
+        <p key={`${clientDecisions}:${ranking.length}`} className="question-scope-update" role="status">
+          {ranking.length} remaining {ranking.length === 1 ? 'question' : 'questions'} after {clientDecisions}{' '}
+          client-confirmed {clientDecisions === 1 ? 'decision' : 'decisions'}.
+        </p>
+      )}
 
       {decisions.length > 0 && (
         <details className="decision-weights">

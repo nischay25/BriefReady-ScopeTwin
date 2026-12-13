@@ -35,14 +35,21 @@ export function RequirementRelationships({ brief }: { brief: Brief }) {
                 ? 'The request describes the work but leaves out something needed to proceed.'
                 : 'Clarifying the prerequisite helps the team plan the dependent work.'
             return (
-              <li key={`${link.type}:${source.id}:${target.id}`}>
-                <span className="tag" data-tone={conflict ? 'unclear' : missing ? 'missing' : undefined}>{label}</span>
-                <p><strong>{source.description}</strong> {conflict ? 'and' : 'requires'} <strong>{target.description}</strong></p>
+              <li key={`${link.type}:${source.id}:${target.id}`} className="relationship-item">
+                <span className="tag" data-tone={conflict ? link.certainty === 'potential' ? 'unclear' : 'conflict'
+                  : missing ? 'missing' : 'confirmed'}>{label}</span>
+                <div className="relationship-pair">
+                  <div><strong>{source.description}</strong><blockquote>{link.source_evidence.quote}</blockquote></div>
+                  <span className="relationship-connector">
+                    {conflict ? link.certainty === 'potential' ? 'may conflict with' : 'conflicts with' : 'requires'} <span aria-hidden="true">→</span>
+                  </span>
+                  <div><strong>{target.description}</strong>
+                    {link.target_evidence && link.target_evidence.quote !== link.source_evidence.quote && (
+                      <blockquote>{link.target_evidence.quote}</blockquote>
+                    )}
+                  </div>
+                </div>
                 <p className="muted">{consequence}</p>
-                <blockquote>{link.source_evidence.quote}</blockquote>
-                {link.target_evidence && link.target_evidence.quote !== link.source_evidence.quote && (
-                  <blockquote>{link.target_evidence.quote}</blockquote>
-                )}
               </li>
             )
           })}
